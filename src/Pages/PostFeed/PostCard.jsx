@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import SafeImage from "../../Component/Shared/SafeImage";
 import EmojiPicker from "./EmojiPicker";
@@ -953,6 +954,10 @@ const PostCard = ({
   const [commentText, setCommentText] = useState("");
   const [showPicker, setShowPicker] = useState(false);
   const [showShareMenu, setShowShareMenu] = useState(false);
+  // NEW: "Share to feed…" dialog (lets the user add their own text).
+  const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const [shareCaption, setShareCaption] = useState("");
+  const [sharing, setSharing] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [copied, setCopied] = useState(false);
   // Drives PhotoViewer:
@@ -1458,6 +1463,23 @@ const PostCard = ({
       return;
     }
     setShowShareMenu((v) => !v);
+  };
+
+  // NEW: submit the "Share to feed…" dialog. PostFeed's handleShare
+  // returns false when the share failed, so the dialog stays open and
+  // the typed text isn't lost.
+  const submitShare = async () => {
+    if (sharing) return;
+    setSharing(true);
+    try {
+      const ok = await onShare(post.id, shareCaption);
+      if (ok !== false) {
+        setShareDialogOpen(false);
+        setShareCaption("");
+      }
+    } finally {
+      setSharing(false);
+    }
   };
 
   const handleReportClick = () => {
@@ -2040,6 +2062,7 @@ const PostCard = ({
               </button>
               {showShareMenu && (
                 <div className="pf-dropdown pf-dropdown-up">
+                  {/* Quick share — no text, like Facebook's "Share now". */}
                   <button
                     className="pf-dropdown-item"
                     onClick={() => {
@@ -2047,7 +2070,17 @@ const PostCard = ({
                       setShowShareMenu(false);
                     }}
                   >
-                    📢 {t("post.shareToFeed")}
+                    ⚡ Share now
+                  </button>
+                  {/* Opens the dialog where the user can add their own text. */}
+                  <button
+                    className="pf-dropdown-item"
+                    onClick={() => {
+                      setShowShareMenu(false);
+                      setShareDialogOpen(true);
+                    }}
+                  >
+                    ✍️ Share to feed…
                   </button>
                   <button className="pf-dropdown-item" onClick={handleCopyLink}>
                     {copied ? `✅ ${t("post.copied")}` : `🔗 ${t("post.copyLink")}`}
@@ -2216,6 +2249,79 @@ const PostCard = ({
           </div>
         )}
       </div>
+
+      {/* NEW: "Share to feed…" dialog — add your own text before sharing.
+          Rendered through a portal so the card's layout can't clip it. */}
+      {shareDialogOpen &&
+        createPortal(
+          <div
+            className="pf-modal-overlay open"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget && !sharing)
+                setShareDialogOpen(false);
+            }}
+          >
+            <div className="pf-modal-panel" role="dialog" aria-modal="true">
+              <div className="pf-modal-header">
+                <span className="pf-modal-title">Share post</span>
+                <button
+                  type="button"
+                  className="pf-modal-close"
+                  onClick={() => setShareDialogOpen(false)}
+                  disabled={sharing}
+                  aria-label="Close"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="pf-share-dialog">
+                <div className="pf-share-dialog-user">
+                  <span className="pf-avatar pf-avatar-sm">
+                    {(currentUser || "?").slice(0, 2).toUpperCase()}
+                  </span>
+                  <b>{currentUser}</b>
+                </div>
+
+                <textarea
+                  className="pf-share-dialog-input"
+                  placeholder="Say something about this…"
+                  value={shareCaption}
+                  onChange={(e) => setShareCaption(e.target.value)}
+                  rows={3}
+                  autoFocus
+                />
+
+                {/* Compact preview of what is being shared (the ORIGINAL
+                    if this post is itself a share). */}
+                {(() => {
+                  const src = isShare ? post.original : post;
+                  if (!src) return null;
+                  const img = src.image_urls?.[0] || src.image_url;
+                  return (
+                    <div className="pf-share-dialog-preview">
+                      {img && <SafeImage src={img} alt="" hideOnFail />}
+                      <div>
+                        <b>{src.username}</b>
+                        {src.text && <p>{src.text.slice(0, 140)}</p>}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                <button
+                  type="button"
+                  className="pf-post-btn"
+                  onClick={submitShare}
+                  disabled={sharing}
+                >
+                  {sharing ? "Sharing…" : "Share"}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </>
   );
 };

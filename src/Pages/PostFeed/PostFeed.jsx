@@ -1491,7 +1491,7 @@ const PostFeed = ({ currentUser: currentUserProp }) => {
       const original = post.shared_from ? post.original : post;
       if (!original) {
         setError("This post is no longer available to share.");
-        return;
+        return false;
       }
 
       setError("");
@@ -1535,12 +1535,31 @@ const PostFeed = ({ currentUser: currentUserProp }) => {
             contentType: "post",
           });
         }
+
+        // Notify anyone @mentioned in the caption.
+        if (caption.trim()) {
+          extractMentions(caption).forEach((mentioned) => {
+            if (mentioned === currentUser) return;
+            if (mentioned === original.username) return; // already notified
+            notifyUser({
+              recipientUsername: mentioned,
+              senderUsername: currentUser,
+              type: "mention",
+              message: `${currentUser} mentioned you in a post`,
+              contentId: data.id,
+              contentType: "post",
+            });
+          });
+        }
+
+        return true;
       } catch (err) {
         console.error("Share to feed failed:", err);
         setError(
           err.message ||
           "Couldn't share this post. Please try again."
         );
+        return false;
       }
     },
     [currentUser]

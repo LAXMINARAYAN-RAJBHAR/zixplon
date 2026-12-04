@@ -6194,3 +6194,87 @@
   margin-right: 0;
   margin-bottom: 0;
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+   SHARED POST EMBED (Facebook-style share)
+   APPEND this block to the very bottom of PostFeed.css.
+   The original post is shown inside the share in a bordered box.
+   ══════════════════════════════════════════════════════════════════════ */
+
+.pf-shared-embed {
+  border: 1px solid var(--zx-border);
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 10px;
+  background: var(--zx-surface);
+}
+.pf-shared-embed .pf-card-header { padding: 10px 12px 6px; }
+.pf-shared-embed .pf-shared-text { padding: 0 12px; }
+.pf-shared-embed .pf-card-text { margin-bottom: 10px; }
+.pf-shared-embed--gone { padding: 4px 12px; background: var(--zx-surface2); }
+
+/* Media fills the embed box instead of reaching out to the outer
+   card's edges (the .pf-card-body rules use negative margins). */
+.pf-card-body .pf-shared-embed .pf-img-grid,
+.pf-card-body .pf-shared-embed .pf-card-video-wrap,
+.pf-card-body .pf-shared-embed .pf-link-preview {
+  margin-left: 0;
+  margin-right: 0;
+  margin-bottom: 0;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   SHARE DIALOG ("Share to feed…" — add your own text)
+   Part of the same block: append to the very bottom of PostFeed.css.
+   ══════════════════════════════════════════════════════════════════════ */
+
+.pf-share-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+.pf-share-dialog-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: 'Nunito', sans-serif;
+  font-size: 14px;
+}
+.pf-share-dialog-input {
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
+  padding: 12px 14px;
+  border: none;
+  border-radius: 12px;
+  background: rgba(26, 20, 20, 0.05);
+  color: var(--zx-text);
+  font-family: 'Outfit', sans-serif;
+  font-size: 15px;
+  outline: none;
+}
+.pf-share-dialog-input:focus { box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.18); }
+.pf-share-dialog-preview {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid var(--zx-border);
+  border-radius: 10px;
+  overflow: hidden;
+  font-size: 13px;
+}
+.pf-share-dialog-preview img {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+.pf-share-dialog-preview p {
+  margin: 2px 0 0;
+  color: var(--zx-text2);
+  word-break: break-word;
+}
+.pf-share-dialog .pf-post-btn { align-self: flex-end; }

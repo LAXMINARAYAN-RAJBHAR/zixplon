@@ -48,6 +48,28 @@ const mergeUnique = (prev, next) => {
 const prependUnique = (prev, post) =>
   prev.some((p) => p.id === post.id) ? prev : [post, ...prev];
 
+// NEW: columns fetched for the ORIGINAL post of a share.
+const ORIGINAL_SELECT =
+  "id, username, text, image_url, image_urls, video_url, thumbnail_url, link, feeling, location_name, song, privacy, created_at";
+
+// NEW: for rows that are shares (shared_from set), attach the original
+// post as `row.original` (null if it was deleted or isn't visible to this
+// user). One extra query per page, only when the page contains shares.
+const attachOriginals = async (rows) => {
+  const ids = [...new Set(rows.map((r) => r.shared_from).filter(Boolean))];
+  if (ids.length === 0) return rows;
+  const { data } = await supabase
+    .from("posts")
+    .select(ORIGINAL_SELECT)
+    .in("id", ids);
+  const map = new Map((data || []).map((p) => [String(p.id), p]));
+  return rows.map((r) =>
+    r.shared_from
+      ? { ...r, original: map.get(String(r.shared_from)) || null }
+      : r
+  );
+};
+
 // How many videos are fetched (then ordered) per refill of the video pool.
 const VIDEO_POOL_SIZE = 30;
 
@@ -63,8 +85,7 @@ const OPEN_COMPOSER_FLAG_MAX_AGE_MS = 5000;
 // Minimum time between two "Interested in <profile>?" cards.
 const PROFILE_PROMPT_GAP_MS = 25000;
 
-// NEW: skeleton shaped like a PostCard — header, text, media, action pills.
-// Styles live in PostFeed.skeleton.css (append it to PostFeed.css).
+// Skeleton shaped like a PostCard — header, text, media, action pills.
 const PostSkeleton = ({ withMedia = true }) => (
   <div className="pf-sk-card" aria-hidden="true">
     <div className="pf-sk-header">
@@ -139,7 +160,7 @@ const VideoSkeleton = () => (
   </div>
 );
 
-// NEW: skeleton for the reels strip, shown by LazyMount until the real
+// Skeleton for the reels strip, shown by LazyMount until the real
 // strip is near the screen.
 const ReelsStripSkeleton = () => (
   <div className="pf-reels-strip" aria-hidden="true">
@@ -158,8 +179,6 @@ const ReelsStripSkeleton = () => (
 
 // PERF: renders its children only once the placeholder is within
 // `rootMargin` of the viewport, then keeps them mounted.
-// CHANGED: optional `placeholder` shown (inside the reserved space) until
-// then, instead of an empty box.
 const LazyMount = ({
   minHeight = 320,
   rootMargin = "800px 0px",
@@ -223,13 +242,10 @@ const PostFeed = ({ currentUser: currentUserProp }) => {
   // Keyset cursors ({ score, id }) for the server-ranked lists.
   const postCursorRef = useRef(null);
   const videoCursorRef = useRef(null);
-  // NEW: offset used by the "newest videos" fallback when the ranking
+  // Offset used by the "newest videos" fallback when the ranking
   // call fails or returns nothing.
   const videoFallbackOffsetRef = useRef(0);
-  // NEW: the post a notification / shared link points to (?post=<id>).
-  // It is loaded separately from the ranked feed, so it is remembered
-  // here and re-added when the feed resets — otherwise the feed's
-  // setPosts(page) can wipe it before the page scrolls to it.
+  // The post a notification / shared link points to (?post=<id>).
   const sharedPostRef = useRef(null);
   // New posts / videos from other people are held here and shown behind a
   // "↑ N new" pill.
@@ -513,8 +529,7 @@ const PostFeed = ({ currentUser: currentUserProp }) => {
   };
 
   // Videos come from the server ranking (get_feed_ids), paged with a keyset
-  // cursor. The videos query and the likes query run in parallel.
-  // CHANGED: if the ranking call fails or returns nothing, fall back to
+  // cursor. If the ranking call fails or returns nothing, fall back to
   // the newest videos so the feed still shows video cards.
   const fetchMoreVideos = useCallback((count) => {
     if (!count) return Promise.resolve();
@@ -695,7 +710,11 @@ const PostFeed = ({ currentUser: currentUserProp }) => {
         if (stale()) return;
         if (fetchErr) throw fetchErr;
 
-        const page = (data || []).map(enrichPost);
+        // NEW: attach the originals of any shared posts.
+        const withOrig = await attachOriginals(data || []);
+        if (stale()) return;
+
+        const page = withOrig.map(enrichPost);
         offsetRef.current += page.length;
         setHasMore(page.length === PAGE_SIZE);
         setPosts((prev) => (reset ? page : mergeUnique(prev, page)));
@@ -743,7 +762,9 @@ const PostFeed = ({ currentUser: currentUserProp }) => {
           .in("id", ranked.ids);
         if (stale()) return;
         if (fetchErr) throw fetchErr;
-        rows = data || [];
+        // NEW: attach the originals of any shared posts.
+        rows = await attachOriginals(data || []);
+        if (stale()) return;
       }
 
       // Keep the server's order, and drop anything already on screen.
@@ -760,9 +781,8 @@ const PostFeed = ({ currentUser: currentUserProp }) => {
       setHasMore(!ranked.done);
 
       if (reset) {
-        // CHANGED: keep the post a notification / shared link points to
-        // (loaded separately by ensurePostLoaded) at the top, instead of
-        // wiping it when the ranked page replaces the list.
+        // Keep the post a notification / shared link points to
+        // (loaded separately by ensurePostLoaded) at the top.
         setPosts(
           sharedPostRef.current
             ? prependUnique(page, sharedPostRef.current)
@@ -931,7 +951,9 @@ const PostFeed = ({ currentUser: currentUserProp }) => {
 
       if (fetchErr || !data) return;
 
-      const enrichedPost = enrichPost(data);
+      // NEW: attach the original if this new post is a share.
+      const [withOrig] = await attachOriginals([data]);
+      const enrichedPost = enrichPost(withOrig);
 
       if (postsRef.current.some((p) => p.id === newId)) return;
 
@@ -1086,7 +1108,7 @@ const PostFeed = ({ currentUser: currentUserProp }) => {
     const params = new URLSearchParams(location.search);
     const sharedPostId = params.get("post");
     if (!sharedPostId) {
-      // CHANGED: forget the shared post when the link no longer has one.
+      // Forget the shared post when the link no longer has one.
       sharedPostRef.current = null;
       setPostNotFound(false);
       return;
@@ -1113,9 +1135,11 @@ const PostFeed = ({ currentUser: currentUserProp }) => {
       }
       setPostNotFound(false);
 
-      const enrichedPost = enrichPost(data);
+      // NEW: attach the original if this linked post is a share.
+      const [withOrig] = await attachOriginals([data]);
+      const enrichedPost = enrichPost(withOrig);
 
-      // CHANGED: remember it so a later feed reset keeps it.
+      // Remember it so a later feed reset keeps it.
       sharedPostRef.current = enrichedPost;
 
       setPosts((current) => {
@@ -1450,8 +1474,12 @@ const PostFeed = ({ currentUser: currentUserProp }) => {
     );
   }, []);
 
+  // CHANGED: Facebook-style share. Instead of copying the text / media into
+  // a new post, only a pointer (`shared_from`) is stored; PostCard renders
+  // the original post inside the new one. Sharing a share shares the
+  // ORIGINAL post, like Facebook does. `caption` is optional.
   const handleShare = useCallback(
-    async (postId) => {
+    async (postId, caption = "") => {
       if (!currentUser || currentUser === "anonymous") {
         window.dispatchEvent(new CustomEvent("openLogin"));
         return;
@@ -1459,20 +1487,22 @@ const PostFeed = ({ currentUser: currentUserProp }) => {
       const post = postsRef.current.find((p) => p.id === postId);
       if (!post) return;
 
+      const rootId = post.shared_from || post.id;
+      const original = post.shared_from ? post.original : post;
+      if (!original) {
+        setError("This post is no longer available to share.");
+        return;
+      }
+
       setError("");
       try {
         const { data, error: err } = await supabase
           .from("posts")
           .insert({
             username: currentUser,
-            text: `Shared: "${post.text?.slice(0, 120) || ""}"`,
-            image_url: post.image_url || null,
-            image_urls: post.image_urls && post.image_urls.length > 0 ? post.image_urls : null,
-            video_url: post.video_url || null,
-            feeling: post.feeling || null,
-            link: post.link || null,
+            text: caption.trim() || null,
             privacy: "public",
-            shared_from: postId,
+            shared_from: rootId,
           })
           .select()
           .single();
@@ -1482,6 +1512,7 @@ const PostFeed = ({ currentUser: currentUserProp }) => {
         setPosts((prev) =>
           prependUnique(prev, {
             ...data,
+            original,
             myReaction: null,
             reactionCounts: {},
             comments: [],
@@ -1490,6 +1521,20 @@ const PostFeed = ({ currentUser: currentUserProp }) => {
         );
 
         fetchViewCounts([data.id]);
+
+        // Let the original author know. If your notifications table
+        // restricts `type`, add "share" to the allowed values (or remove
+        // this block).
+        if (original.username && original.username !== currentUser) {
+          notifyUser({
+            recipientUsername: original.username,
+            senderUsername: currentUser,
+            type: "share",
+            message: `${currentUser} shared your post`,
+            contentId: rootId,
+            contentType: "post",
+          });
+        }
       } catch (err) {
         console.error("Share to feed failed:", err);
         setError(
@@ -1553,6 +1598,8 @@ const PostFeed = ({ currentUser: currentUserProp }) => {
         return;
       }
 
+      // `data` is the bare row (no `original`), so merging keeps the
+      // attached original of a share intact.
       setPosts((all) =>
         all.map((p) => (p.id === postId ? { ...p, ...data } : p))
       );
@@ -1641,7 +1688,7 @@ const PostFeed = ({ currentUser: currentUserProp }) => {
       )
       : null;
 
-  // CHANGED: loading screen is now a skeleton shaped like the real feed
+  // Loading screen is a skeleton shaped like the real feed
   // (composer, stories, then post cards).
   if (loading) {
     return (
@@ -1956,7 +2003,7 @@ const PostFeed = ({ currentUser: currentUserProp }) => {
               videosLoading &&
               index < VIDEO_SKELETON_SLOTS && <VideoSkeleton />}
 
-            {/* CHANGED: reels strip shows a skeleton until it mounts. */}
+            {/* Reels strip shows a skeleton until it mounts. */}
             {!searchQuery && (
               <LazyMount
                 key={`reels-${index}`}
@@ -1978,7 +2025,7 @@ const PostFeed = ({ currentUser: currentUserProp }) => {
           </React.Fragment>
         ))}
 
-        {/* CHANGED: "loading more" shows a post skeleton. */}
+        {/* "Loading more" shows a post skeleton. */}
         {hasMore && (
           <div ref={setSentinelNode} className="pf-scroll-sentinel">
             {loadingMore && <PostSkeleton withMedia={false} />}

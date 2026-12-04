@@ -6166,3 +6166,31 @@
   .pf-video-card-pill--hint, .pf-video-card-pill--hint::after { animation: none; }
   .pf-tap-hint { animation: none; opacity: 1; transform: none; }
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+   SHARED POST EMBED (Facebook-style share)
+   APPEND this block to the very bottom of PostFeed.css.
+   The original post is shown inside the share in a bordered box.
+   ══════════════════════════════════════════════════════════════════════ */
+
+.pf-shared-embed {
+  border: 1px solid var(--zx-border);
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 10px;
+  background: var(--zx-surface);
+}
+.pf-shared-embed .pf-card-header { padding: 10px 12px 6px; }
+.pf-shared-embed .pf-shared-text { padding: 0 12px; }
+.pf-shared-embed .pf-card-text { margin-bottom: 10px; }
+.pf-shared-embed--gone { padding: 4px 12px; background: var(--zx-surface2); }
+
+/* Media fills the embed box instead of reaching out to the outer
+   card's edges (the .pf-card-body rules use negative margins). */
+.pf-card-body .pf-shared-embed .pf-img-grid,
+.pf-card-body .pf-shared-embed .pf-card-video-wrap,
+.pf-card-body .pf-shared-embed .pf-link-preview {
+  margin-left: 0;
+  margin-right: 0;
+  margin-bottom: 0;
+}

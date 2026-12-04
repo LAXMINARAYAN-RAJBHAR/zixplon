@@ -32,7 +32,7 @@ import { onUserInteract } from "../../utils/audioUnlock";
 // When a post video ends, scroll to the next video / post video in the
 // feed (its own autoplay-on-scroll then starts it).
 import { advanceToNextFeedMedia } from "../../utils/autoAdvance";
-// NEW: Facebook-style inline "Are you interested in this post?" card.
+// Facebook-style inline "Are you interested in this post?" card.
 // Lives in the same folder as this file.
 import InlineInterestPrompt from "./InlineInterestPrompt";
 // i18n: t("key") follows the user's language preference (en / hi / mr / …).
@@ -140,11 +140,10 @@ const stubTranslateToHindi = (text) => {
        video, otherwise (no next item / off-screen / fullscreen) the
        video replays from the start.
 
-   NEW (black-box fix): until the first frame is ready the wrapper shows
-   a dark shimmer + spinner instead of a plain black box, plain mp4/webm
-   sources get "#t=0.001" appended so mobile browsers paint the first
-   frame, and an optional `poster` image (e.g. post.thumbnail_url) is
-   shown while loading.
+   Until the first frame is ready the wrapper shows a dark shimmer +
+   spinner instead of a plain black box, plain mp4/webm sources get
+   "#t=0.001" appended so mobile browsers paint the first frame, and an
+   optional `poster` image is shown while loading.
 
    HLS support — if `src` is an .m3u8 manifest, playback routes through
    hls.js (or native HLS on Safari) instead of setting the <video>'s
@@ -170,7 +169,7 @@ const PostVideo = ({ src, inView, onEnded, poster }) => {
   const usingHls = isHlsSource(src);
   const { t } = useT();
 
-  // NEW: plain mp4/webm sources get "#t=0.001" so mobile browsers paint
+  // Plain mp4/webm sources get "#t=0.001" so mobile browsers paint
   // the first frame instead of leaving a black box. HLS sources are fed
   // to hls.js / Safari directly, so the src attribute stays unset.
   const mediaSrc = usingHls
@@ -179,7 +178,7 @@ const PostVideo = ({ src, inView, onEnded, poster }) => {
       ? `${src}#t=0.001`
       : src;
 
-  // NEW: true once the first frame has loaded (or playback has started).
+  // True once the first frame has loaded (or playback has started).
   // While false, the wrapper shows a shimmer + spinner instead of black.
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -205,7 +204,7 @@ const PostVideo = ({ src, inView, onEnded, poster }) => {
   const bufferedRef = useRef(null);
   const barRef = useRef(null);
   const scrubbingRef = useRef(false);
-  // PERF: `currentTime` state is now only updated while scrubbing (for the
+  // PERF: `currentTime` state is only updated while scrubbing (for the
   // "0:12 / 0:30" label) — normal playback never re-renders.
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -459,9 +458,7 @@ const PostVideo = ({ src, inView, onEnded, poster }) => {
   //
   // PERF: autoStartLoad is OFF, so the manifest is attached but no video
   // segments are downloaded until the post is on screen (see the effect
-  // below). Previously every post video in the feed started buffering the
-  // moment it mounted, even far below the fold. Forward buffer reduced
-  // from 30s to 10s.
+  // below). Forward buffer reduced from 30s to 10s.
   useEffect(() => {
     const vid = videoRef.current;
 
@@ -545,7 +542,7 @@ const PostVideo = ({ src, inView, onEnded, poster }) => {
         onContextMenu={(e) => e.preventDefault()}
       />
 
-      {/* NEW: loading indicator shown until the first frame is ready. */}
+      {/* Loading indicator shown until the first frame is ready. */}
       {!ready && (
         <div className="pf-card-video-loading" aria-hidden="true">
           <span className="pf-card-video-spinner" />
@@ -625,8 +622,7 @@ const PostVideo = ({ src, inView, onEnded, poster }) => {
           )}
           <div className="pf-vp-track" ref={trackRef}>
             {/* PERF: no inline width — the fills are scaled with a CSS
-                transform set through bufferedRef / playedRef (see
-                PostFeed.perf.css). */}
+                transform set through bufferedRef / playedRef. */}
             <div className="pf-vp-buffered" ref={bufferedRef} />
             <div className="pf-vp-played" ref={playedRef} />
           </div>
@@ -665,8 +661,7 @@ const ImageGrid = ({ images, onOpenViewer }) => {
         >
           {/* PERF: decoding="async" keeps image decoding off the main
               thread while scrolling; loading="lazy" defers off-screen
-              tiles. The tile itself shows a shimmer skeleton (see
-              PostCard.additions.css) until the image paints over it.
+              tiles.
               NOTE: SafeImage must forward these props to its <img>. */}
           <SafeImage
             src={url}
@@ -680,6 +675,116 @@ const ImageGrid = ({ images, onOpenViewer }) => {
           )}
         </div>
       ))}
+    </div>
+  );
+};
+
+/* ─────────────────────────────────────────
+   NEW: SHARED POST EMBED — the ORIGINAL post shown inside a share,
+   Facebook-style (bordered box with the original author, text, photos /
+   video and link). Reuses ImageGrid and PostVideo above. `original` is
+   attached by PostFeed (attachOriginals); it is null when the original
+   was deleted or isn't visible to this viewer.
+───────────────────────────────────────── */
+const SharedPostEmbed = ({ original, inView, onOpenPhotos, onEnded }) => {
+  const { t } = useT();
+
+  if (!original) {
+    return (
+      <div className="pf-shared-embed pf-shared-embed--gone">
+        <p className="pf-card-empty">
+          This content isn't available. It may have been deleted or its
+          privacy changed.
+        </p>
+      </div>
+    );
+  }
+
+  const photos =
+    original.image_urls?.length > 0
+      ? original.image_urls
+      : original.image_url
+        ? [original.image_url]
+        : null;
+
+  return (
+    <div className="pf-shared-embed">
+      <div className="pf-card-header">
+        <Link
+          to={`/user/${original.username}`}
+          className="pf-avatar pf-avatar-green pf-avatar-link"
+          title={t("post.viewProfile", { name: original.username })}
+        >
+          {(original.username || "?").slice(0, 2).toUpperCase()}
+        </Link>
+        <div className="pf-card-meta">
+          <p className="pf-card-author">
+            <Link to={`/user/${original.username}`} className="pf-author-link">
+              {original.username}
+            </Link>
+            {original.feeling && (
+              <span className="pf-card-feeling">
+                {" "}— {t("post.feeling")} {original.feeling}
+              </span>
+            )}
+            {original.location_name && (
+              <span className="pf-card-feeling">
+                {" "}— {t("post.at")} <b>{original.location_name}</b>
+              </span>
+            )}
+          </p>
+          <p className="pf-card-time">
+            {timeAgo(original.created_at, t)}&nbsp;·&nbsp;
+            {PRIVACY_ICON[original.privacy] || "🌐"}
+          </p>
+        </div>
+      </div>
+
+      {original.text && (
+        <p className="pf-card-text pf-shared-text">
+          <ExpandableText text={original.text} maxChars={220} />
+        </p>
+      )}
+
+      {photos && (
+        <ImageGrid
+          images={photos}
+          onOpenViewer={(i) => onOpenPhotos(photos, i, original)}
+        />
+      )}
+
+      {!photos && original.video_url && (
+        <PostVideo
+          src={original.video_url}
+          poster={original.thumbnail_url}
+          inView={inView}
+          onEnded={onEnded}
+        />
+      )}
+
+      {original.link && (
+        <a
+          href={original.link.url}
+          target="_blank"
+          rel="noreferrer"
+          className="pf-link-preview"
+        >
+          {original.link.image && (
+            <SafeImage
+              src={original.link.image}
+              alt=""
+              className="pf-link-image"
+              hideOnFail
+            />
+          )}
+          <div className="pf-link-bar" />
+          <div className="pf-link-body">
+            <p className="pf-link-domain">{original.link.domain}</p>
+            <p className="pf-link-title">{original.link.title}</p>
+            <p className="pf-link-desc">{original.link.desc}</p>
+          </div>
+        </a>
+      )}
     </div>
   );
 };
@@ -828,8 +933,8 @@ const PostCard = ({
   onSaveComment, // (postId, commentId) => void — kebab menu "Save"
   viewCount = 0, // this post's total view count, from PostFeed's viewCounts map
   onView, // (postId) => void — called once per mount when the card scrolls into view
-  // NEW: inline "Are you interested in this post?" card (see PostFeed.jsx).
-  // PERF: PostFeed now passes the SAME function for every card, and the
+  // Inline "Are you interested in this post?" card (see PostFeed.jsx).
+  // PERF: PostFeed passes the SAME function for every card, and the
   // card supplies its own author's username when calling them.
   interestPrompt = false, // true while THIS post should show the card
   onInterested, // (username) => void — "Interested" tapped
@@ -837,17 +942,26 @@ const PostCard = ({
   onInterestUndo, // (username) => void — Undo after answering "Interested"
   onInterestDismiss, // () => void — ✕ on the thank-you line
 }) => {
+  // NEW: a share stores only `shared_from`; the original post comes
+  // attached as `post.original` (see PostFeed's attachOriginals).
+  // Old-style shares saved the text as: Shared: "…" — hide that auto-text
+  // (the original is embedded instead).
+  const isShare = !!post.shared_from;
+  const ownText =
+    isShare && post.text?.startsWith('Shared: "') ? null : post.text;
+
   const [commentText, setCommentText] = useState("");
   const [showPicker, setShowPicker] = useState(false);
   const [showShareMenu, setShowShareMenu] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [copied, setCopied] = useState(false);
-  // Drives PhotoViewer: { images, startIndex, startFullscreen? } | null
+  // Drives PhotoViewer:
+  // { images, startIndex, startFullscreen?, postId?, postUsername? } | null
   const [photoViewerData, setPhotoViewerData] = useState(null);
   const [showReportModal, setShowReportModal] = useState(false);
 
   const [isEditing, setIsEditing] = useState(false);
-  const [editText, setEditText] = useState(post.text || "");
+  const [editText, setEditText] = useState(ownText || "");
   const [editPrivacy, setEditPrivacy] = useState(post.privacy || "public");
   const [editImages, setEditImages] = useState(
     post.image_urls || (post.image_url ? [post.image_url] : []),
@@ -1247,7 +1361,7 @@ const PostCard = ({
   };
 
   const handleCopyLink = () => {
-    // CHANGED: same short /s/<type>/<id> form that reel links use
+    // Same short /s/<type>/<id> form that reel links use
     // (vercel.json rewrites it to /api/og).
     const shareUrl = `https://zixplon.in/s/post/${post.id}`;
     navigator.clipboard?.writeText(shareUrl).catch(() => { });
@@ -1294,7 +1408,7 @@ const PostCard = ({
   };
 
   const startEdit = () => {
-    setEditText(post.text || "");
+    setEditText(ownText || "");
     setEditPrivacy(post.privacy || "public");
     setEditImages(post.image_urls || (post.image_url ? [post.image_url] : []));
     setEditLocation(post.location_name || "");
@@ -1312,16 +1426,26 @@ const PostCard = ({
   };
 
   const saveEdit = async () => {
-    if (!editText.trim() && editImages.length === 0) return;
+    // A share may have an empty caption; a normal post needs text or photos.
+    if (!isShare && !editText.trim() && editImages.length === 0) return;
     setSavingEdit(true);
     try {
-      await onEdit(post.id, {
-        text: editText.trim() || null,
-        privacy: editPrivacy,
-        image_url: editImages[0] || null,
-        image_urls: editImages.length > 0 ? editImages : null,
-        location_name: editLocation || null,
-      });
+      if (isShare) {
+        // Only the caption and privacy can change on a share — the
+        // embedded original is never touched.
+        await onEdit(post.id, {
+          text: editText.trim() || null,
+          privacy: editPrivacy,
+        });
+      } else {
+        await onEdit(post.id, {
+          text: editText.trim() || null,
+          privacy: editPrivacy,
+          image_url: editImages[0] || null,
+          image_urls: editImages.length > 0 ? editImages : null,
+          location_name: editLocation || null,
+        });
+      }
       setIsEditing(false);
     } finally {
       setSavingEdit(false);
@@ -1397,20 +1521,30 @@ const PostCard = ({
         ? [post.image_url]
         : null;
 
-  // NEW: true when the post has anything to show in its body. Used below
+  // True when the post has anything to show in its body. Used below
   // to render a placeholder instead of a blank gap for empty posts.
-  const hasBody = !!(post.text || photos || post.video_url || post.link);
+  // A share always has a body (the embedded original, or its
+  // "not available" box).
+  const hasBody = !!(
+    ownText ||
+    photos ||
+    post.video_url ||
+    post.link ||
+    isShare
+  );
 
   return (
     <>
-      {/* PhotoViewer — launched from ImageGrid taps. */}
+      {/* PhotoViewer — launched from ImageGrid taps. For a photo opened
+          from a shared post's embed, likes / comments go to the ORIGINAL
+          post (postId / postUsername overrides). */}
       {photoViewerData && (
         <PhotoViewer
           images={photoViewerData.images}
           startIndex={photoViewerData.startIndex}
           startFullscreen={!!photoViewerData.startFullscreen}
-          postId={post.id}
-          postUsername={post.username}
+          postId={photoViewerData.postId ?? post.id}
+          postUsername={photoViewerData.postUsername ?? post.username}
           currentUser={currentUser}
           onClose={closePhotoViewer}
         />
@@ -1457,6 +1591,15 @@ const PostCard = ({
               <Link to={`/user/${post.username}`} className="pf-author-link">
                 {post.username}
               </Link>
+              {/* NEW: Facebook-style "shared a post" label. */}
+              {isShare && (
+                <span className="pf-card-feeling">
+                  {" "}
+                  {t("post.sharedAPost") === "post.sharedAPost"
+                    ? "shared a post"
+                    : t("post.sharedAPost")}
+                </span>
+              )}
               {post.feeling && (
                 <span className="pf-card-feeling">
                   {" "}
@@ -1611,7 +1754,9 @@ const PostCard = ({
               </div>
             </div>
 
-            {editImages.length > 0 && (
+            {/* A share's own photos are never edited (the embedded
+                original is shown instead). */}
+            {!isShare && editImages.length > 0 && (
               <div className="pf-edit-images-grid">
                 {editImages.map((url, idx) => (
                   <div className="pf-img-preview-wrap" key={idx}>
@@ -1638,7 +1783,7 @@ const PostCard = ({
             )}
 
             {/* Editable location — can be cleared during edit. */}
-            {editLocation && (
+            {!isShare && editLocation && (
               <div
                 style={{
                   marginTop: "8px",
@@ -1683,7 +1828,8 @@ const PostCard = ({
                 className="pf-post-btn"
                 onClick={saveEdit}
                 disabled={
-                  savingEdit || (!editText.trim() && editImages.length === 0)
+                  savingEdit ||
+                  (!isShare && !editText.trim() && editImages.length === 0)
                 }
               >
                 {savingEdit ? t("post.saving") : t("post.saveChanges")}
@@ -1693,16 +1839,34 @@ const PostCard = ({
         ) : (
           <div className="pf-card-body">
 
-            {post.text && (
+            {/* CHANGED: uses ownText, so the old auto-generated
+                `Shared: "…"` caption is hidden on shares. */}
+            {ownText && (
               <p className="pf-card-text">
-                <ExpandableText text={post.text} maxChars={220} />
+                <ExpandableText text={ownText} maxChars={220} />
               </p>
             )}
 
-            {/* Photos — one OR many — render through ImageGrid.
-                Tapping a tile opens PhotoViewer at that photo; each photo
-                there has its own ⋯ → Full screen option. */}
-            {photos ? (
+            {/* NEW: a share renders the ORIGINAL post inside a bordered
+                box instead of the share row's own media. Otherwise: photos
+                — one OR many — render through ImageGrid; tapping a tile
+                opens PhotoViewer at that photo (each photo there has its
+                own ⋯ → Full screen option). */}
+            {isShare ? (
+              <SharedPostEmbed
+                original={post.original}
+                inView={mediaInView}
+                onOpenPhotos={(images, startIndex, orig) =>
+                  setPhotoViewerData({
+                    images,
+                    startIndex,
+                    postId: orig.id,
+                    postUsername: orig.username,
+                  })
+                }
+                onEnded={() => advanceToNextFeedMedia(cardRef.current)}
+              />
+            ) : photos ? (
               <ImageGrid
                 images={photos}
                 onOpenViewer={(startIndex) =>
@@ -1714,7 +1878,7 @@ const PostCard = ({
               // the moment the post is on-screen and pauses the moment it
               // isn't. `onEnded` scrolls the feed to the next video /
               // post video once this one finishes.
-              // NEW: `poster` shows an image while the video loads, if the
+              // `poster` shows an image while the video loads, if the
               // post has a thumbnail_url column (ignored when it doesn't).
               post.video_url && (
                 <PostVideo
@@ -1726,7 +1890,9 @@ const PostCard = ({
               )
             )}
 
-            {post.link && (
+            {/* The share's own link is ignored — the original's link is
+                shown inside the embed. */}
+            {!isShare && post.link && (
               <a
                 href={post.link.url}
                 target="_blank"
@@ -1745,7 +1911,7 @@ const PostCard = ({
               </a>
             )}
 
-            {/* NEW: placeholder for posts with no text, photo, video or
+            {/* Placeholder for posts with no text, photo, video or
                 link — avoids a blank gap between header and action bar.
                 The ⋯ menu still lets the owner delete it / others report. */}
             {!hasBody && (
@@ -1756,11 +1922,10 @@ const PostCard = ({
           </div>
         )}
 
-        {/* NEW: Facebook-style inline "Are you interested in this post?"
+        {/* Facebook-style inline "Are you interested in this post?"
             card. A direct child of .pf-card (NOT inside .pf-card-body), so
             it sits between the post media and the action bar and picks up
-            the card's --pf-card-pad side margin. Replaces the old floating
-            popup.
+            the card's --pf-card-pad side margin.
             PERF: the handlers are shared across all cards, so each call
             passes this post's author. */}
         {!isEditing && interestPrompt && (
@@ -1866,7 +2031,8 @@ const PostCard = ({
               )}
             </button>
 
-            {/* Share */}
+            {/* Share — "Share to feed" on a share re-shares the ORIGINAL
+                post (handled in PostFeed's handleShare). */}
             <div className="pf-action-wrap" ref={shareRef}>
               <button className="pf-action-btn" onClick={handleShareClick}>
                 <span className="pf-action-icon pf-share-icon">🔁</span>

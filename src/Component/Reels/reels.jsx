@@ -10,9 +10,8 @@ import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
 import GrassOutlinedIcon from "@mui/icons-material/GrassOutlined";
 import ContentCutOutlinedIcon from "@mui/icons-material/ContentCutOutlined";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
-// CHANGED: CheckIcon removed — the Connect button now shows a plain
-// text label ("Connect" / "Requested" / "✓ Connected"), same as
-// PostCard.jsx and Video.jsx, instead of a separate MUI check icon.
+// The Connect button shows a plain text label ("Connect" / "Requested" /
+// "✓ Connected"), same as PostCard.jsx and Video.jsx.
 import "./reels.css";
 import { Link, useLocation, useParams, useNavigate } from "react-router-dom";
 import { supabase } from "../../config/supabase";
@@ -23,46 +22,36 @@ import useNetworkQuality from "../../hooks/useNetworkQuality";
 import { getAdaptiveVideoSrc } from "../../utils/videoQuality";
 import ExpandableText from "../ExpandableText/ExpandableText";
 import CommentMediaPicker from "../Shared/CommentMediaPicker";
-// CHANGED: SongAttachmentCard import removed — the song now shows only
-// as the compact ticker in the top-left stack (see .reel_top_meta), the
-// bottom song card was deleted.
-// NEW: hls.js gives adaptive-bitrate HLS playback in every browser that
+// The song shows only as the compact ticker in the top-left stack
+// (see .reel_top_meta).
+// hls.js gives adaptive-bitrate HLS playback in every browser that
 // doesn't support it natively (i.e. everything except Safari/iOS).
 // Install with: npm install hls.js
 // If a reel's video_url is still a plain .mp4 (no .m3u8 manifest), this
-// whole path is a no-op and playback falls back to the existing
-// <source> tag exactly as before — nothing breaks until reels start
-// carrying HLS manifests. Same setup already used in PostCard.jsx /
-// Video.jsx, ported here so reels get the same adaptive-bitrate
-// playback the other two surfaces already have.
+// whole path is a no-op and playback falls back to the <source> tag.
 import Hls from "hls.js";
-// NEW: same "retry sound after the visitor's next interaction" gate used
-// by the Posts tab and the Home cards — see utils/audioUnlock.js.
+// "Retry sound after the visitor's next interaction" gate used by the
+// Posts tab and the Home cards — see utils/audioUnlock.js.
 import { onUserInteract } from "../../utils/audioUnlock";
-// NEW: shared sound arbiter — the same one the Home feed cards and the
+// Shared sound arbiter — the same one the Home feed cards and the
 // hover-preview thumbnails use, so only one thing on the page has sound
 // at a time. A reel claims it while it is genuinely audible (playing and
 // unmuted), releases it the moment it is muted/paused/unmounted, and
 // goes quiet (mutes itself, keeps playing) if something else claims it.
-// `soundPrefs` is the shared mute preference, so a mute/unmute chosen
-// on a thumbnail preview carries into the Reels page and vice versa.
+// `soundPrefs` is the shared mute preference.
 import { claimSound, releaseSound, soundPrefs } from "../../utils/soundArbiter";
-// NEW: fresh random order for the reel feed on every load.
+// Fresh random order for the reel feed on every load.
 import { shuffleArray } from "../../utils/shuffleArray";
-// NEW (feedback): Interested / Not interested for reels. This file sits in
-// src/Component/Reels/, so the hook path is two levels up.
+// Interested / Not interested for reels.
 import useContentFeedback, { FeedbackToast } from "../../hooks/useContentFeedback";
-// NEW (feedback prompt): Interested / Not interested is no longer listed in
-// every reel's ⋮ menu. Instead a small prompt appears when the visitor meets
-// a NEW creator's reel after they've already gone through a few reels — see
+// A small prompt appears when the visitor meets a NEW creator's reel
+// after they've already gone through a few reels — see
 // src/hooks/useFeedbackPrompt.jsx for the exact rules.
 import useFeedbackPrompt, { FeedbackPrompt } from "../../hooks/useFeedbackPrompt";
-// NOTE: notifyUser() is no longer imported/used anywhere in this file.
-// Like/comment notifications are owned by the notify_on_like /
-// notify_on_comment DB triggers, and Connect requests/accepts are owned
-// by the notify_on_subscribe / notify_on_connect_accept DB triggers —
-// client-side calls for all of these were removed since they duplicated
-// the triggers' own notifications. See connection_request_migration.sql.
+// NOTE: notifyUser() is not used in this file. Like/comment notifications
+// are owned by the notify_on_like / notify_on_comment DB triggers, and
+// Connect requests/accepts by the notify_on_subscribe /
+// notify_on_connect_accept DB triggers.
 import DoubleTapHint from "../Shared/DoubleTapHint";
 
 const getVideoType = (src) => {
@@ -77,9 +66,8 @@ const getVideoType = (src) => {
   return "video/mp4";
 };
 
-// NEW: HLS manifests are served as .m3u8. Everything else (mp4/webm/etc)
-// keeps using the existing native <source> path untouched. Same helper
-// as PostCard.jsx / Video.jsx.
+// HLS manifests are served as .m3u8. Everything else (mp4/webm/etc)
+// keeps using the native <source> path.
 const isHlsSource = (src) => !!src && /\.m3u8(\?.*)?$/i.test(src);
 
 const fetchCount = async (contentId, contentType, reactionType) => {
@@ -90,12 +78,10 @@ const fetchCount = async (contentId, contentType, reactionType) => {
   return Math.max(0, count ?? 0);
 };
 
-// CHANGED: the page-wide mute preference used to be a private module
-// variable (`globalMuted`). It now lives in the shared `soundPrefs`
+// The page-wide mute preference lives in the shared `soundPrefs`
 // (utils/soundArbiter.js) so it's the same preference the hover
-// previews use. Reading it through a function (instead of copying it
-// into a variable at import time) means a change made elsewhere is
-// always picked up.
+// previews use. Reading it through a function means a change made
+// elsewhere is always picked up.
 const muteListeners = new Set();
 const isGloballyMuted = () => soundPrefs.muted;
 const setGlobalMuted = (val) => {
@@ -108,6 +94,12 @@ const QUALITY_LABELS = {
   medium: "360p",
   high: "720p HD",
 };
+
+// How many reels are rendered at first, and how many more are added each
+// time the visitor scrolls near the end. (Rendering every reel in the
+// database at once made the page slow and heavy.)
+const INITIAL_RENDER_COUNT = 10;
+const RENDER_BATCH = 10;
 
 const timeAgo = (dateStr) => {
   if (!dateStr) return "";
@@ -197,8 +189,8 @@ const stubTranslateToHindi = (text) => {
 // ── Single comment row — used for both top-level comments and their
 //    (one level deep) replies. Renders the kebab menu (Share/Report/
 //    Save), Like/Dislike with counts, a Reply button (top-level only),
-//    the Translate-to-Hindi toggle, and — NEW — an attached GIF/sticker
-//    image when the comment has one (comment.attachmentUrl).
+//    the Translate-to-Hindi toggle, and an attached GIF/sticker image
+//    when the comment has one (comment.attachmentUrl).
 const ReelCommentRow = ({
   comment,
   currentUser,
@@ -279,12 +271,12 @@ const ReelCommentRow = ({
   );
 };
 
-// CHANGED (feedback): "Interested" / "Not interested" entries are only
-// built when `onInterested` is passed. ReelItem no longer passes them —
-// those options now come from the first-time-creator prompt instead — so
-// the ⋮ menu is just Remix / Use Sound / Collab / Green Screen / Cut /
-// Report. The code path is kept so the entries can be re-enabled by
-// passing the props again.
+// "Interested" / "Not interested" entries are only built when
+// `onInterested` is passed. ReelItem doesn't pass them — those options
+// come from the first-time-creator prompt instead — so the ⋮ menu is
+// just Remix / Use Sound / Collab / Green Screen / Cut / Report. The
+// code path is kept so the entries can be re-enabled by passing the
+// props again.
 const MoreDropdown = ({
   onRemix,
   onSound,
@@ -339,9 +331,8 @@ const MoreDropdown = ({
   );
 };
 
-// PERF: the unused `allReels` prop was removed, and the component is
-// wrapped in React.memo (see ReelItem below the component) so a change in
-// the parent no longer re-renders every reel.
+// PERF: the component is wrapped in React.memo (see ReelItem below the
+// component) so a change in the parent no longer re-renders every reel.
 const ReelItemBase = ({ reel, fb }) => {
   const navigate = useNavigate();
   const videoRef = useRef(null);
@@ -359,12 +350,11 @@ const ReelItemBase = ({ reel, fb }) => {
   // (a CSS transform) instead of React state, so the ~4 timeupdate
   // events per second no longer re-render the whole reel.
   const progressFillRef = useRef(null);
-  // NEW: holds the active hls.js instance for this reel, torn down on
-  // unmount or whenever reel.id/reel.src changes. Same pattern as
-  // PostCard.jsx's PostVideo / Video.jsx.
+  // Holds the active hls.js instance for this reel, torn down on
+  // unmount or whenever reel.id/reel.src changes.
   const hlsInstanceRef = useRef(null);
 
-  // NEW: sound-first autoplay bookkeeping.
+  // Sound-first autoplay bookkeeping.
   //  - isActiveRef: whether this reel is the one currently scrolled
   //    into view (guards async play() results that land after the reel
   //    has already scrolled away).
@@ -377,35 +367,30 @@ const ReelItemBase = ({ reel, fb }) => {
   const autoMutedRef = useRef(false);
   const unsubscribeInteractRef = useRef(null);
 
-  // NEW: this reel's identity in the shared sound arbiter (a Symbol is
+  // This reel's identity in the shared sound arbiter (a Symbol is
   // unique per instance, so two reels can never be confused).
   const arbiterIdRef = useRef(null);
   if (arbiterIdRef.current === null) arbiterIdRef.current = Symbol("reel");
 
   const loggedInUser = localStorage.getItem("username") || "Guest";
 
-  // NEW: unique per-mount suffix for this ReelItem's connection-status
+  // Unique per-mount suffix for this ReelItem's connection-status
   // realtime channel (see the useEffect below). Supabase's client
   // REUSES a channel object whenever `.channel(name)` is called with a
   // name that's already subscribed elsewhere — so without this, two
-  // reels from the same uploader both showing in the feed would build
-  // the identical channel name (same viewer + same uploader), the
-  // second .on() call would land on the first instance's already-
-  // subscribed channel, and Supabase throws "cannot add
-  // postgres_changes callbacks ... after subscribe()", crashing the
-  // page. A random per-instance suffix guarantees every mounted
-  // ReelItem gets its own channel even when several reference the same
-  // (viewer, uploader) pair.
+  // reels from the same uploader would build the identical channel
+  // name, and Supabase throws "cannot add postgres_changes callbacks
+  // ... after subscribe()". A random per-instance suffix guarantees
+  // every mounted ReelItem gets its own channel.
   const channelInstanceIdRef = useRef(
     Math.random().toString(36).slice(2),
   );
 
-  // CHANGED: connected (boolean) → connectionStatus (null | "pending" |
-  // "accepted"), same three-state model as PostCard.jsx / Video.jsx.
+  // connectionStatus: null | "pending" | "accepted", same three-state
+  // model as PostCard.jsx / Video.jsx.
   const [connectionStatus, setConnectionStatus] = useState(null);
-  // NEW: connectLoading — same debounce/disable guard PostCard.jsx uses,
-  // so a double-click (or double-tap on mobile) can't fire two
-  // overlapping Supabase requests and desync the optimistic UI state.
+  // Same debounce/disable guard PostCard.jsx uses, so a double-click
+  // can't fire two overlapping Supabase requests.
   const [connectLoading, setConnectLoading] = useState(false);
   const [liked, setLiked] = useState(false);
   const [disliked, setDisliked] = useState(false);
@@ -427,24 +412,28 @@ const ReelItemBase = ({ reel, fb }) => {
   const [showMuteBtn, setShowMuteBtn] = useState(true);
   const [showNewBadge, setShowNewBadge] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
-  // PERF: `progress` state removed — see progressFillRef above.
-  // NEW: true while this reel is within half a screen of the viewport.
+  // True while this reel is within half a screen of the viewport.
   const [near, setNear] = useState(false);
+  // CHANGED (buffering): true while this reel is the one directly BELOW
+  // the screen (the one the visitor is about to swipe to). Only that
+  // reel gets a full preload, so the next swipe starts instantly without
+  // every neighbour downloading its whole file.
+  const [nearBelow, setNearBelow] = useState(false);
   // PERF: becomes true the first time this reel comes near the viewport
   // and stays true. Reactions, view count, comments and the connection
   // channel are only loaded after that, so a page with many reels no
   // longer fires hundreds of requests and opens dozens of realtime
   // channels at mount.
   const [everNear, setEverNear] = useState(false);
-  // NEW (feedback prompt): state mirror of isActiveRef — true only while
-  // this reel is the one scrolled into view. isActiveRef can't drive a
-  // hook's dependencies (refs don't trigger re-renders), so the
-  // first-time-creator prompt reads this instead.
+  // State mirror of isActiveRef — true only while this reel is the one
+  // scrolled into view. isActiveRef can't drive a hook's dependencies
+  // (refs don't trigger re-renders), so the first-time-creator prompt
+  // reads this instead.
   const [isActive, setIsActive] = useState(false);
   const hlsLoadStartedRef = useRef(false);
 
-  // NEW: per-comment feature state — kebab menu, one-level replies,
-  // and the translate-to-Hindi toggle (per comment id).
+  // Per-comment feature state — kebab menu, one-level replies, and the
+  // translate-to-Hindi toggle (per comment id).
   const [commentMenuOpenId, setCommentMenuOpenId] = useState(null);
   const [replyingToId, setReplyingToId] = useState(null);
   const [replyText, setReplyText] = useState("");
@@ -452,17 +441,15 @@ const ReelItemBase = ({ reel, fb }) => {
   const [savedToast, setSavedToast] = useState(false);
   const [reportCommentTarget, setReportCommentTarget] = useState(null);
 
-  // NEW: Emoji/GIF/Sticker picker open state — one for the main comment
+  // Emoji/GIF/Sticker picker open state — one for the main comment
   // box, one for whichever reply row is currently open.
   const [showCommentEmoji, setShowCommentEmoji] = useState(false);
   const [showReplyEmoji, setShowReplyEmoji] = useState(false);
 
-  // NEW: hidden <audio> element for an attached song, kept in lockstep
-  // with the reel's own play/pause/mute state — see the sync effects
-  // below.
+  // Hidden <audio> element for an attached song, kept in lockstep with
+  // the reel's own play/pause/mute state — see the sync effects below.
   const songAudioRef = useRef(null);
-  // CHANGED: the bottom SongAttachmentCard that read this value was
-  // removed, so only the setter is kept (the sync effect still calls it).
+  // Only the setter is kept (the sync effect still calls it).
   const [, setSongPlaying] = useState(false);
 
   const quality = useNetworkQuality();
@@ -471,11 +458,8 @@ const ReelItemBase = ({ reel, fb }) => {
     setShowNewBadge(isNewReel(reel));
   }, [reel.id]);
 
-  // NEW: preload window — only reels within ~half a screen above/below
-  // the viewport buffer; everything else stays idle (preload="none").
-  // PERF: rootMargin reduced from 100% to 50%, and the YouTube early
-  // return was removed so YouTube reels also get `near` / `everNear`
-  // (their data loading is gated on it too).
+  // Preload window — only reels within ~half a screen above/below the
+  // viewport buffer; everything else stays idle (preload="none").
   useEffect(() => {
     const node = containerRef.current;
     if (!node) return;
@@ -490,6 +474,21 @@ const ReelItemBase = ({ reel, fb }) => {
     return () => observer.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reel.src]);
+
+  // CHANGED (buffering): "the reel directly below the screen" detector.
+  // The margin extends only BELOW the viewport (by one screen height),
+  // so the reel above never counts — and intersectionRatio > 0 ignores a
+  // reel that merely touches the viewport edge.
+  useEffect(() => {
+    const node = containerRef.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setNearBelow(entry.intersectionRatio > 0),
+      { rootMargin: "0px 0px 100% 0px", threshold: [0, 0.01] },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
   const showToast = (msg, type = "") => {
     setActionToast({ show: true, msg, type });
@@ -560,12 +559,9 @@ const ReelItemBase = ({ reel, fb }) => {
     loadViewCount();
   }, [reel.id, everNear]);
 
-  // CHANGED: this loader now also runs for the current user's own reels
-  // and simply skips setting state when username === reel.username — but
-  // to keep behavior identical to before (button never renders on own
-  // reels anyway) it still returns early. Now also reads `status` so the
-  // button can render its three states (Connect / Requested / ✓
-  // Connected) instead of just on/off.
+  // Loads this viewer's connection status with the uploader and keeps it
+  // in sync via realtime. Reads `status` so the button can render its
+  // three states (Connect / Requested / ✓ Connected).
   // PERF: gated on everNear, so the realtime channel is only opened for
   // reels the visitor has actually come near.
   useEffect(() => {
@@ -584,20 +580,13 @@ const ReelItemBase = ({ reel, fb }) => {
     };
     loadConnection();
 
-    // FIX: keep connectionStatus in sync when the other person accepts
-    // or declines from elsewhere (the bell dropdown or /notifications
-    // page) while this reel is already mounted. Previously this only
-    // ever fetched once on mount, so the button stayed stuck on
-    // "Requested" indefinitely — nothing here ever re-queried the
-    // connections table until the reel remounted or the page reloaded.
+    // Keep connectionStatus in sync when the other person accepts or
+    // declines from elsewhere (the bell dropdown or /notifications
+    // page) while this reel is already mounted.
     //
     // Realtime filters can only match a single column server-side, so
-    // this subscribes on connector_id (always this viewer's own userId
-    // — set at insert time in handleConnect below) and narrows to this
-    // specific reel's uploader client-side. Same per-user
-    // channel-scoping pattern already used for the notifications/
-    // DM-badge channels in Navbar.jsx and the connection-status channel
-    // in PostCard.jsx / Video.jsx.
+    // this subscribes on connector_id (always this viewer's own userId)
+    // and narrows to this specific reel's uploader client-side.
     const channel = supabase
       .channel(
         `reel-connection-${userId}-${reel.username}-${channelInstanceIdRef.current}`,
@@ -623,13 +612,11 @@ const ReelItemBase = ({ reel, fb }) => {
     return () => supabase.removeChannel(channel);
   }, [reel.username, everNear]);
 
-  // CHANGED: now also pulls liked_by / disliked_by / saved_by /
-  // parent_comment_id / attachment_url / attachment_type (see
-  // comment_features_migration.sql), and orders ascending so top-level
-  // comments and their replies build into a proper thread — see the
-  // render below, which reverses only the top-level list for
-  // newest-first display while keeping each thread's replies in
-  // chronological order.
+  // Pulls liked_by / disliked_by / saved_by / parent_comment_id /
+  // attachment_url / attachment_type, ordered ascending so top-level
+  // comments and their replies build into a proper thread — the render
+  // below reverses only the top-level list for newest-first display
+  // while keeping each thread's replies in chronological order.
   // PERF: gated on everNear.
   useEffect(() => {
     if (!everNear) return;
@@ -680,14 +667,16 @@ const ReelItemBase = ({ reel, fb }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reel.src]);
 
-  // ── HLS playback (NEW) ──────────────────────────────────────────────
+  // ── HLS playback ────────────────────────────────────────────────────
   // Sets up hls.js (or hands off to native HLS on Safari) whenever this
   // reel's src is an .m3u8 manifest. For everything else (plain
-  // mp4/webm/etc) this effect is a no-op and the existing <source> tag
-  // below handles playback exactly as before — nothing changes for
-  // reels that aren't served as HLS yet. Skipped entirely for YouTube
-  // embeds, which never touch the <video> element at all. Same setup as
-  // Video.jsx's HLS effect, ported here for the reel feed.
+  // mp4/webm/etc) this effect is a no-op and the <source> tag below
+  // handles playback. Skipped entirely for YouTube embeds.
+  //
+  // CHANGED (buffering): start on the lowest quality and let hls.js
+  // climb (startLevel 0), never fetch a rendition bigger than the player
+  // (capLevelToPlayerSize), drop already-watched data (backBufferLength),
+  // and RECOVER from network / media errors instead of going quiet.
   useEffect(() => {
     if (isYouTube(reel.src)) return;
     const vid = videoRef.current;
@@ -703,16 +692,23 @@ const ReelItemBase = ({ reel, fb }) => {
 
     if (Hls.isSupported()) {
       const hls = new Hls({
-        // PERF: forward buffer reduced from 30s to 10s — reels are short
-        // and several can be near the viewport at once.
+        // Reels are short and several can be near the viewport at once.
         maxBufferLength: 10,
+        backBufferLength: 10,
+        capLevelToPlayerSize: true,
+        startLevel: 0,
         enableWorker: true,
         autoStartLoad: false, // started by the `near` effect below
       });
       hls.loadSource(reel.src);
       hls.attachMedia(vid);
       hls.on(Hls.Events.ERROR, (_event, data) => {
-        if (data?.fatal) {
+        if (!data?.fatal) return;
+        if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+          hls.startLoad();
+        } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+          hls.recoverMediaError();
+        } else {
           console.error("hls.js fatal error (reel):", data);
         }
       });
@@ -731,7 +727,7 @@ const ReelItemBase = ({ reel, fb }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reel.id, reel.src]);
 
-  // NEW: begin HLS segment loading only once the reel is near the viewport.
+  // Begin HLS segment loading only once the reel is near the viewport.
   // (A separate, top-level effect — NOT inside the one above.)
   useEffect(() => {
     if (near && hlsInstanceRef.current && !hlsLoadStartedRef.current) {
@@ -740,20 +736,23 @@ const ReelItemBase = ({ reel, fb }) => {
     }
   }, [near, reel.id, reel.src]);
 
-  // NEW: mirror the reel video's isPlaying state onto the attached
-  // song's <audio> element, so background music autoplays with the
-  // reel and stops the instant the reel pauses (tap-to-pause,
-  // scrolling away, etc. — all of those already flow through
-  // setIsPlaying elsewhere in this component, which is what makes this
-  // single effect enough to cover every play/pause path). The song
-  // always plays at full strength (audio.volume = 1) — the reel's OWN
-  // volume is instead pulled down separately by the mix effect below.
+  // Mirror the reel video's isPlaying state onto the attached song's
+  // <audio> element, so background music autoplays with the reel and
+  // stops the instant the reel pauses (tap-to-pause, scrolling away,
+  // etc. — all of those already flow through setIsPlaying elsewhere in
+  // this component, which is what makes this single effect enough to
+  // cover every play/pause path). The song always plays at full
+  // strength (audio.volume = 1) — the reel's OWN volume is pulled down
+  // separately by the mix effect below.
   //
-  // NOTE: isPlaying now only flips true once play() has genuinely
-  // succeeded (see startPlayback below), and `muted` is true while a
+  // NOTE: isPlaying only flips true once play() has genuinely succeeded
+  // (see startPlayback below), and `muted` is true while a
   // blocked-autoplay fallback is active — muted audio is always allowed
   // to autoplay, so the song starts silently and becomes audible the
   // instant the retry lifts the mute.
+  //
+  // CHANGED (buffering): `everNear` is a dependency because the <audio>
+  // element is now only mounted once the reel has come near the screen.
   useEffect(() => {
     const audio = songAudioRef.current;
     if (!audio || !reel.song) return;
@@ -768,38 +767,35 @@ const ReelItemBase = ({ reel, fb }) => {
       audio.pause();
       setSongPlaying(false);
     }
-  }, [isPlaying, reel.song, muted]);
+  }, [isPlaying, reel.song, muted, everNear]);
 
-  // NEW: apply the creator's chosen audio mix — pulls the reel's own
-  // video volume down to whatever level was set at upload
+  // Apply the creator's chosen audio mix — pulls the reel's own video
+  // volume down to whatever level was set at upload
   // (reel.original_audio_volume), so the attached song (which always
-  // plays at full volume, see the effect above) comes through clearly
-  // instead of the two competing equally for the same headroom. Only
-  // meaningful once a song is attached; without one the video simply
-  // plays at its normal, unmodified volume.
+  // plays at full volume) comes through clearly. Only meaningful once a
+  // song is attached.
   useEffect(() => {
     if (!videoRef.current || !reel.song) return;
     videoRef.current.volume = reel.original_audio_volume ?? 1;
   }, [reel.song, reel.original_audio_volume]);
 
-  // NEW: reset the song to the start whenever this reel pauses (scrolls
-  // out of view, tapped to pause, etc.) — keeps the song from drifting
-  // out of sync with the video across repeated views of the same reel.
+  // Reset the song to the start whenever this reel pauses (scrolls out
+  // of view, tapped to pause, etc.) — keeps the song from drifting out
+  // of sync with the video across repeated views of the same reel.
   useEffect(() => {
     if (!isPlaying && songAudioRef.current) {
       songAudioRef.current.currentTime = 0;
     }
   }, [isPlaying]);
 
-  // NEW: shared sound arbiter (utils/soundArbiter.js). This reel claims
-  // the sound only while it is genuinely audible — playing AND unmuted —
+  // Shared sound arbiter (utils/soundArbiter.js). This reel claims the
+  // sound only while it is genuinely audible — playing AND unmuted —
   // and releases the claim the moment it is paused, muted (by the
   // visitor, or by the blocked-autoplay fallback) or unmounted. If
   // something else claims the sound, this reel goes QUIET: it mutes its
-  // video and song but keeps playing, as the arbiter's contract
-  // describes. That silence is temporary — it does not touch the
-  // visitor's saved mute preference (soundPrefs), so the next reel
-  // still starts with sound.
+  // video and song but keeps playing. That silence is temporary — it
+  // does not touch the visitor's saved mute preference (soundPrefs), so
+  // the next reel still starts with sound.
   useEffect(() => {
     const id = arbiterIdRef.current;
     if (isYouTube(reel.src)) return;
@@ -820,17 +816,15 @@ const ReelItemBase = ({ reel, fb }) => {
     return () => releaseSound(id);
   }, []);
 
-  // ── Connect / Withdraw-Disconnect — now wired identically to
+  // ── Connect / Withdraw-Disconnect — wired identically to
   //    PostCard.jsx and Video.jsx: dispatch "openLogin" instead of
   //    alert() when logged out, a self-connect guard, a connectLoading
   //    guard against double-fires, optimistic status transitions with
   //    rollback + console.error logging on failure. A fresh Connect
-  //    click inserts as status: "pending" instead of connecting
-  //    instantly — the other person has to accept it (from the
-  //    Notifications page) before the connection is "accepted". No
-  //    notifyUser() call on insert anymore — the notify_on_subscribe DB
-  //    trigger owns that notification now, so a client-side call here
-  //    would duplicate it.
+  //    click inserts as status: "pending" — the other person has to
+  //    accept it (from the Notifications page) before the connection is
+  //    "accepted". No notifyUser() call on insert — the
+  //    notify_on_subscribe DB trigger owns that notification.
   const handleConnect = async (e) => {
     if (e) e.preventDefault();
     if (!localStorage.getItem("username")) {
@@ -878,12 +872,12 @@ const ReelItemBase = ({ reel, fb }) => {
     }
   };
 
-  // CHANGED: now accepts an optional parentId — omitted (or null) for a
-  // fresh top-level comment, or a top-level comment's id when posting a
-  // reply. Reads from either commentText (top-level) or replyText
-  // (reply), and resets the right one on success.
+  // Accepts an optional parentId — omitted (or null) for a fresh
+  // top-level comment, or a top-level comment's id when posting a reply.
+  // Reads from either commentText (top-level) or replyText (reply), and
+  // resets the right one on success.
   //
-  // NEW: also accepts an optional `attachment` — { url, type } — for a
+  // Also accepts an optional `attachment` — { url, type } — for a
   // GIF/sticker picked from CommentMediaPicker, posting immediately with
   // that as its attachment_url/attachment_type regardless of whatever's
   // currently typed.
@@ -936,7 +930,7 @@ const ReelItemBase = ({ reel, fb }) => {
     }
   };
 
-  // NEW: Like / Dislike a single comment (top-level or reply) — same
+  // Like / Dislike a single comment (top-level or reply) — same
   // mutually-exclusive toggle pattern as PostCard.jsx's
   // handleCommentReaction, just against the "comments" table instead of
   // "post_comments".
@@ -980,7 +974,7 @@ const ReelItemBase = ({ reel, fb }) => {
     }
   };
 
-  // NEW: kebab menu "Save" action — toggles the current user in the
+  // Kebab menu "Save" action — toggles the current user in the
   // comment's saved_by list.
   const toggleSaveComment = async (comment) => {
     const userId = localStorage.getItem("userId");
@@ -1006,9 +1000,9 @@ const ReelItemBase = ({ reel, fb }) => {
     if (error) console.error("toggleSaveComment error:", error);
   };
 
-  // NEW: kebab menu "Share" action — copies a link back to this reel
-  // with the comment's id tagged on, same URL shape used for the
-  // reel-level Share button.
+  // Kebab menu "Share" action — copies a link back to this reel with
+  // the comment's id tagged on, same URL shape used for the reel-level
+  // Share button.
   const handleShareComment = (comment) => {
     const isDbReel = String(reel.id).startsWith("db_");
     const shareId = reel.short_id || String(reel.id).replace("db_", "");
@@ -1021,8 +1015,8 @@ const ReelItemBase = ({ reel, fb }) => {
     setTimeout(() => setShareToast(false), 2500);
   };
 
-  // NEW: per-comment translate toggle, backed by the stub dictionary
-  // near the top of this file.
+  // Per-comment translate toggle, backed by the stub dictionary near
+  // the top of this file.
   const toggleTranslate = (commentId) => {
     setTranslatedIds((prev) => {
       const next = new Set(prev);
@@ -1126,16 +1120,16 @@ const ReelItemBase = ({ reel, fb }) => {
     setShowReportModal(true);
   };
 
-  // NEW (feedback): content ids for reels are stored WITHOUT the "db_"
-  // prefix, so they match the Reels strip on the Home feed (dbId).
+  // Content ids for reels are stored WITHOUT the "db_" prefix, so they
+  // match the Reels strip on the Home feed (dbId).
   const reelKey = String(reel.id).replace(/^db_/, "");
 
-  // NEW (feedback prompt): asks "Interested / Not interested?" only when
-  // the visitor meets a NEW creator's reel after already going through a
-  // few reels (rules live in src/hooks/useFeedbackPrompt.jsx). Skipped on
-  // your own reels, for guests, and when this reel was already rated.
-  // `isActive` is false for YouTube embeds (the observer effect never
-  // runs for them), so they never trigger it.
+  // Asks "Interested / Not interested?" only when the visitor meets a
+  // NEW creator's reel after already going through a few reels (rules
+  // live in src/hooks/useFeedbackPrompt.jsx). Skipped on your own reels,
+  // for guests, and when this reel was already rated. `isActive` is
+  // false for YouTube embeds (the observer effect never runs for them),
+  // so they never trigger it.
   const feedbackPrompt = useFeedbackPrompt({
     type: "reel",
     itemId: reelKey,
@@ -1177,22 +1171,17 @@ const ReelItemBase = ({ reel, fb }) => {
     const container = containerRef.current;
     if (!video || !container) return;
 
-    // NEW: drop any pending "retry with sound after the next
-    // interaction" registration.
+    // Drop any pending "retry with sound after the next interaction"
+    // registration.
     const clearPendingUnmute = () => {
       unsubscribeInteractRef.current?.();
       unsubscribeInteractRef.current = null;
     };
 
-    // NEW: sound-first autoplay. Previously this called
-    // video.play().catch(() => {}) and flipped isPlaying to true
-    // regardless — so when the browser blocked unmuted autoplay (the
-    // normal case on a fresh load / direct link, before any click), the
-    // reel just sat there paused while the UI claimed it was playing.
-    // Now: try with the visitor's own mute preference; if that's
-    // refused, fall back to a MUTED loop (always allowed) and retry
-    // with sound the instant the visitor next interacts anywhere on the
-    // page. isPlaying only flips true once playback has genuinely
+    // Sound-first autoplay: try with the visitor's own mute preference;
+    // if that's refused, fall back to a MUTED loop (always allowed) and
+    // retry with sound the instant the visitor next interacts anywhere
+    // on the page. isPlaying only flips true once playback has genuinely
     // started.
     const startPlayback = () => {
       clearPendingUnmute();
@@ -1249,7 +1238,7 @@ const ReelItemBase = ({ reel, fb }) => {
         if (!isMounted.current) return;
         if (entry.isIntersecting) {
           isActiveRef.current = true;
-          setIsActive(true); // NEW (feedback prompt)
+          setIsActive(true);
           window.history.replaceState(null, "", `/reels/${reel.id}`);
           document.querySelectorAll("video").forEach((v) => { if (v !== video) v.pause(); });
           startPlayback();
@@ -1262,7 +1251,7 @@ const ReelItemBase = ({ reel, fb }) => {
           }, 2000);
         } else {
           isActiveRef.current = false;
-          setIsActive(false); // NEW (feedback prompt)
+          setIsActive(false);
           clearPendingUnmute();
           autoMutedRef.current = false;
           video.pause();
@@ -1287,10 +1276,9 @@ const ReelItemBase = ({ reel, fb }) => {
 
   useEffect(() => {
     const video = videoRef.current;
-    // CHANGED: skip this reload-based quality switch for HLS sources —
-    // HLS handles adaptive bitrate internally via hls.js, so forcing a
-    // full video.load() here would fight with it and cause visible
-    // stutter. Same guard as Video.jsx.
+    // Skip this reload-based quality switch for HLS sources — HLS
+    // handles adaptive bitrate internally via hls.js, so forcing a full
+    // video.load() here would fight with it and cause visible stutter.
     if (!video || !reel.src?.includes("cloudinary.com") || isHlsSource(reel.src)) return;
     const wasPlaying = !video.paused;
     const resumeTime = video.currentTime;
@@ -1301,8 +1289,8 @@ const ReelItemBase = ({ reel, fb }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quality]);
 
-  // NEW (auto-advance): the reel reached its end (it no longer has
-  // `loop`, so "ended" actually fires). Scroll to the next reel — the
+  // Auto-advance: the reel reached its end (it no longer has `loop`, so
+  // "ended" actually fires). Scroll to the next reel — the
   // IntersectionObserver above then starts it with the visitor's saved
   // mute preference and the muted fallback. If there is no next reel,
   // or this reel is no longer the active one, replay this reel instead.
@@ -1374,14 +1362,14 @@ const ReelItemBase = ({ reel, fb }) => {
 
   const handleToggleMute = (e) => {
     e.stopPropagation();
-    // NEW: the visitor is now explicitly choosing — cancel any pending
+    // The visitor is now explicitly choosing — cancel any pending
     // automatic unmute so it can't fight this click.
     autoMutedRef.current = false;
     unsubscribeInteractRef.current?.();
     unsubscribeInteractRef.current = null;
 
-    // CHANGED: toggle from what the button is actually SHOWING (the
-    // local `muted` state) rather than the global flag — during a
+    // Toggle from what the button is actually SHOWING (the local
+    // `muted` state) rather than the global flag — during a
     // blocked-autoplay fallback (or after another card took over the
     // sound) the reel is muted locally while the saved preference is
     // still "unmuted", and toggling off the global flag would leave the
@@ -1395,13 +1383,11 @@ const ReelItemBase = ({ reel, fb }) => {
     muteBtnTimerRef.current = setTimeout(() => setShowMuteBtn(false), 3000);
   };
 
-  // NEW: persistent Play/Pause button click handler — sits to the left
-  // of the bottom button bar, mirrored on the right by the Mute button.
-  // Does the same play/pause toggle as a single-tap on the video
-  // (handleVideoClick's non-double-tap branch) but is always visible
-  // (while showMuteBtn is true) instead of only reachable by tapping
-  // the video itself. Also resets the same auto-hide timer the mute
-  // button uses so both stay in sync.
+  // Persistent Play/Pause button click handler — sits to the left of
+  // the bottom button bar, mirrored on the right by the Mute button.
+  // Does the same play/pause toggle as a single-tap on the video but is
+  // always visible (while showMuteBtn is true). Also resets the same
+  // auto-hide timer the mute button uses so both stay in sync.
   const handlePlayPauseClick = (e) => {
     e.stopPropagation();
     const video = videoRef.current;
@@ -1490,24 +1476,32 @@ const ReelItemBase = ({ reel, fb }) => {
   const topLevelComments = [...comments].filter((c) => !c.parentId).reverse();
   const repliesFor = (parentId) => comments.filter((c) => c.parentId === parentId);
 
-  // NEW: drives whether the <source> child renders below — for HLS,
-  // the effect above sets .src (or hands the element to hls.js)
-  // directly, so no <source> child should be rendered at all. Same
-  // pattern as PostCard.jsx / Video.jsx.
+  // Drives whether the <source> child renders below — for HLS, the
+  // effect above sets .src (or hands the element to hls.js) directly,
+  // so no <source> child should be rendered at all.
   const usingHls = isHlsSource(reel.src);
-  // PERF: only the active reel preloads the full file. Neighbours load
-  // just metadata (first frame + duration) and everything else stays idle,
-  // so the reel being watched gets the bandwidth.
-  const videoPreload = isActive
-    ? (typeof navigator !== "undefined" && navigator.connection?.saveData ? "metadata" : "auto")
-    : near
-      ? "metadata"
-      : "none";
 
-  // NEW: whether the top-left stack has anything to show. The quality
-  // chip and "New" badge now live inside the same stack (instead of
-  // each being absolutely positioned at top-left on their own), so
-  // nothing overlaps the song / location / feeling chips any more.
+  // CHANGED (buffering): how much of the file each reel is allowed to
+  // download.
+  //   • the active reel          → "auto" (full buffer)
+  //   • the reel just below      → "auto" (so the next swipe starts
+  //                                 instantly)
+  //   • other nearby reels       → "metadata" (first frame only)
+  //   • everything else          → "none"
+  // Data Saver always limits to "metadata".
+  const saveData =
+    typeof navigator !== "undefined" && navigator.connection?.saveData;
+  const videoPreload = isActive
+    ? (saveData ? "metadata" : "auto")
+    : nearBelow && !saveData
+      ? "auto"
+      : near
+        ? "metadata"
+        : "none";
+
+  // Whether the top-left stack has anything to show. The quality chip
+  // and "New" badge live inside the same stack so nothing overlaps the
+  // song / location / feeling chips.
   const showQualityChip =
     !isYouTube(reel.src) && reel.src?.includes("cloudinary.com");
   const hasTopMeta =
@@ -1527,15 +1521,14 @@ const ReelItemBase = ({ reel, fb }) => {
         {isYouTube(reel.src) ? (
           <iframe className="reel_video" src={getEmbedUrl(reel.src)} frameBorder="0" allow="autoplay; fullscreen" allowFullScreen title={reel.title} />
         ) : (
-          // CHANGED: `loop` removed so "ended" fires — handleReelEnded
-          // moves on to the next reel (or replays if there isn't one).
-          <video ref={videoRef} className="reel_video" muted={muted} playsInline poster={reel.thumbnail} preload={videoPreload} controlsList="nodownload" onContextMenu={(e) => e.preventDefault()} onClick={handleVideoClick} onEnded={handleReelEnded}>
-            {/* CHANGED: for HLS sources the effect above sets the
-                video's source via hls.js (or vid.src on Safari)
-                directly, so the <source> child is skipped to avoid the
-                browser trying (and failing) to fetch the raw .m3u8 as a
-                plain video file. Non-HLS sources keep working exactly
-                as before. */}
+          // `loop` is removed so "ended" fires — handleReelEnded moves
+          // on to the next reel (or replays if there isn't one).
+          <video ref={videoRef} className="reel_video" muted={muted} playsInline poster={reel.thumbnail || undefined} preload={videoPreload} controlsList="nodownload" onContextMenu={(e) => e.preventDefault()} onClick={handleVideoClick} onEnded={handleReelEnded}>
+            {/* For HLS sources the effect above sets the video's source
+                via hls.js (or vid.src on Safari) directly, so the
+                <source> child is skipped to avoid the browser trying
+                (and failing) to fetch the raw .m3u8 as a plain video
+                file. Non-HLS sources keep working as before. */}
             {!usingHls && (
               <source src={getAdaptiveVideoSrc(reel.src, quality)} type={getVideoType(reel.src)} />
             )}
@@ -1543,15 +1536,19 @@ const ReelItemBase = ({ reel, fb }) => {
           </video>
         )}
 
-        {/* NEW: hidden audio element for the attached song — playback
-            driven entirely by the isPlaying sync effect above, never
-            played/paused directly from JSX here. */}
-        {reel.song && (
+        {/* Hidden audio element for the attached song — playback driven
+            entirely by the isPlaying sync effect above, never
+            played/paused directly from JSX here.
+            CHANGED (buffering): only mounted once the reel has come near
+            the screen, and only fully loaded while it is the active
+            reel — previously every reel with a song downloaded its whole
+            audio file as soon as the page loaded. */}
+        {reel.song && everNear && (
           <audio
             ref={songAudioRef}
             src={reel.song.url}
             loop
-            preload="auto"
+            preload={isActive ? "auto" : "none"}
             style={{ display: "none" }}
           />
         )}
@@ -1565,15 +1562,11 @@ const ReelItemBase = ({ reel, fb }) => {
           />
         )}
 
-        {/* CHANGED: ONE top-left stack that holds everything that used
-            to be scattered around the reel — the "✨ New" badge and
-            quality chip (small badges row), the "now playing" song
-            ticker, the 📍 location, and the "feeling …" chip (with its
-            emoji, if the feeling text carries one). Location and
-            feeling were removed from next to the username at the
-            bottom, and the bottom SongAttachmentCard was removed, so
-            the bottom-left now only shows avatar + username + Connect
-            + description. */}
+        {/* ONE top-left stack that holds everything that used to be
+            scattered around the reel — the "✨ New" badge and quality
+            chip (small badges row), the "now playing" song ticker, the
+            📍 location, and the "feeling …" chip. The bottom-left only
+            shows avatar + username + Connect + description. */}
         {hasTopMeta && (
           <div className="reel_top_meta" onClick={(e) => e.stopPropagation()}>
             {(showNewBadge || showQualityChip) && (
@@ -1657,13 +1650,12 @@ const ReelItemBase = ({ reel, fb }) => {
           </div>
         )}
 
-        {/* CHANGED: the action buttons are now a horizontal row in the
-            bottom section of the reel (between Play/Pause and Mute)
-            instead of a vertical stack on the right edge. There is no
-            room for text labels in a row, so Share / More / Comment
-            labels were dropped (each button has a title/aria-label
-            instead), and the like and comment counts are small badges
-            on the corner of their button — only shown when above zero. */}
+        {/* The action buttons are a horizontal row in the bottom section
+            of the reel (between Play/Pause and Mute). There is no room
+            for text labels in a row, so each button has a
+            title/aria-label instead, and the like and comment counts are
+            small badges on the corner of their button — only shown when
+            above zero. */}
         <div className="reel_actions">
 
           <div
@@ -1730,9 +1722,9 @@ const ReelItemBase = ({ reel, fb }) => {
                 onCut={handleCut}
                 onReport={handleReport}
                 onClose={() => setShowMoreMenu(false)}
-              // CHANGED (feedback): Interested / Not interested are no
-              // longer passed here — they now come from the
-              // first-time-creator prompt (see <FeedbackPrompt /> below).
+              // Interested / Not interested are not passed here — they
+              // come from the first-time-creator prompt (see
+              // <FeedbackPrompt /> below).
               />
             )}
           </div>
@@ -1883,11 +1875,11 @@ const ReelItemBase = ({ reel, fb }) => {
           </div>
         )}
 
-        {/* NEW (feedback prompt): shown once when a NEW creator's reel
-            comes up after the visitor has already gone through a few
-            reels. Hidden while the comment sheet is open so the two
-            never overlap. CHANGED: the action rail is no longer on the
-            right edge, so the prompt can use the full width. */}
+        {/* Shown once when a NEW creator's reel comes up after the
+            visitor has already gone through a few reels. Hidden while
+            the comment sheet is open so the two never overlap. The
+            action rail is not on the right edge, so the prompt can use
+            the full width. */}
         <FeedbackPrompt
           visible={feedbackPrompt.visible && !showComments}
           kind="reel"
@@ -1914,9 +1906,9 @@ const ReelItemBase = ({ reel, fb }) => {
           />
         )}
 
-        {/* NEW: reporting an individual comment — reuses the same
-            generic ReportModal used for the reel itself, just pointed
-            at contentType "comment" instead. */}
+        {/* Reporting an individual comment — reuses the same generic
+            ReportModal used for the reel itself, just pointed at
+            contentType "comment" instead. */}
         {reportCommentTarget && (
           <ReportModal
             contentType="comment"
@@ -1927,10 +1919,8 @@ const ReelItemBase = ({ reel, fb }) => {
           />
         )}
 
-        {/* Bottom user info — CHANGED: location, feeling and the song
-            card now live in the top-left stack above, so this block is
-            just avatar + username + Connect + description. It sits just
-            above the bottom button bar. */}
+        {/* Bottom user info — avatar + username + Connect + description.
+            It sits just above the bottom button bar. */}
         <div className="reel_info">
           <div className="reel_user">
             <Link to={`/user/${reel.username}`}>
@@ -1939,8 +1929,8 @@ const ReelItemBase = ({ reel, fb }) => {
             <Link to={`/user/${reel.username}`} style={{ textDecoration: "none", color: "white" }}>
               <span className="reel_username">{reel.user}</span>
             </Link>
-            {/* CHANGED: three-state label (Connect / Requested / ✓
-                Connected), same as PostCard.jsx and Video.jsx. */}
+            {/* Three-state label (Connect / Requested / ✓ Connected),
+                same as PostCard.jsx and Video.jsx. */}
             {loggedInUser !== reel.username &&
               connectionStatus !== "accepted" && (
                 <button
@@ -1981,12 +1971,12 @@ const Reels = () => {
   const [dbReels, setDbReels] = useState([]);
   const [dbLoading, setDbLoading] = useState(true);
 
-  // NEW (feedback): one instance for the whole Reels page.
+  // One instance for the whole Reels page.
   const fb = useContentFeedback();
 
-  // NEW (feedback): reels hidden in earlier sessions are removed when the
-  // page loads. A reel you mark "Not interested" while watching stays in
-  // place (we just scroll past it), so the list doesn't jump under you.
+  // Reels hidden in earlier sessions are removed when the page loads. A
+  // reel you mark "Not interested" while watching stays in place (we
+  // just scroll past it), so the list doesn't jump under you.
   const hiddenAtLoadRef = useRef(null);
   if (fb.loaded && hiddenAtLoadRef.current === null) {
     hiddenAtLoadRef.current = fb.hiddenIds("reel");
@@ -2005,13 +1995,25 @@ const Reels = () => {
   useEffect(() => {
     const fetchDbReels = async () => {
       setDbLoading(true);
+      // NOTE: select("*") pulls every column of every reel. To fetch
+      // less, replace it with just the columns used below, e.g.:
+      //   "id, short_id, video_url, thumbnail, title, duration, user,
+      //    username, description, created_at, remixed_from_id,
+      //    remixed_from_username, song, location_name, feeling,
+      //    original_audio_volume"
+      // (a wrong column name makes the whole query fail, so check them
+      // against your table first).
       const { data, error } = await supabase.from("reels").select("*").order("created_at", { ascending: false });
       if (!error && data) {
         const mapped = data.map((r) => ({
           id: `db_${r.id}`,
           short_id: r.short_id,
           src: r.video_url,
-          thumbnail: r.thumbnail || "https://picsum.photos/200/350?random=99",
+          // CHANGED (buffering): no more external placeholder image
+          // (picsum.photos) as the poster of every reel without a
+          // thumbnail — it was an extra network request per reel and
+          // showed a random picture.
+          thumbnail: r.thumbnail || null,
           title: r.title || "Untitled",
           duration: r.duration || "00:00",
           user: r.user || r.username || "Unknown",
@@ -2022,10 +2024,9 @@ const Reels = () => {
           created_at: r.created_at || null,
           remixed_from_id: r.remixed_from_id || null,
           remixed_from_username: r.remixed_from_username || null,
-          // NEW: attached song ({ title, artist, cover, url }),
-          // location name, feeling, and the creator's chosen mix
-          // between the reel's own audio and the attached song —
-          // requires:
+          // Attached song ({ title, artist, cover, url }), location
+          // name, feeling, and the creator's chosen mix between the
+          // reel's own audio and the attached song — requires:
           //   alter table reels add column song jsonb;
           //   alter table reels add column location_name text;
           //   alter table reels add column feeling text;
@@ -2035,7 +2036,7 @@ const Reels = () => {
           feeling: r.feeling || null,
           original_audio_volume: r.original_audio_volume ?? 1,
         }));
-        // NEW: shuffled ONCE per load so every refresh opens onto a
+        // Shuffled ONCE per load so every refresh opens onto a
         // different mix of reels (the reel that was opened — via URL id
         // or a clicked card — is still pulled to the front by the
         // allReels memo below). New uploads arriving in realtime are
@@ -2057,7 +2058,7 @@ const Reels = () => {
           id: `db_${r.id}`,
           short_id: r.short_id,
           src: r.video_url,
-          thumbnail: r.thumbnail || "https://picsum.photos/200/350?random=99",
+          thumbnail: r.thumbnail || null,
           title: r.title || "Untitled",
           duration: r.duration || "00:00",
           user: r.user || r.username || "Unknown",
@@ -2068,9 +2069,9 @@ const Reels = () => {
           created_at: r.created_at || null,
           remixed_from_id: r.remixed_from_id || null,
           remixed_from_username: r.remixed_from_username || null,
-          // NEW: same song/location/feeling/mix fields, kept in sync
-          // for realtime INSERTs (new reels posted while the Reels
-          // page is open).
+          // Same song/location/feeling/mix fields, kept in sync for
+          // realtime INSERTs (new reels posted while the Reels page is
+          // open).
           song: r.song || null,
           location_name: r.location_name || null,
           feeling: r.feeling || null,
@@ -2087,8 +2088,8 @@ const Reels = () => {
   const fromTrending = location.state?.fromTrending || false;
   const trendingIds = location.state?.trendingIds || null;
 
-  // NEW: Profile mode — when a reel is opened from a profile's Reels
-  // tab, location.state carries `profileQueue` (that profile's reels in
+  // Profile mode — when a reel is opened from a profile's Reels tab,
+  // location.state carries `profileQueue` (that profile's reels in
   // UPLOAD SEQUENCE: oldest first, newest last) and `queueIndex` (the
   // clicked reel's position in it).
   const profileQueue = location.state?.profileQueue || null;
@@ -2100,8 +2101,8 @@ const Reels = () => {
   };
 
   const allReels = React.useMemo(() => {
-    // NEW: opened from a profile → play ONLY that profile's reels, in
-    // upload order. The feed starts on the reel that was clicked, then
+    // Opened from a profile → play ONLY that profile's reels, in upload
+    // order. The feed starts on the reel that was clicked, then
     // continues oldest → newest through the rest of the queue; reels
     // that were uploaded BEFORE the clicked one come after the newest
     // one (so scrolling down never runs out of reels).
@@ -2140,8 +2141,8 @@ const Reels = () => {
     return pool;
   }, [baseReels, id, location.state, fromTrending, trendingIds, profileQueue, profileQueueIndex]);
 
-  // NEW (feedback): drop reels hidden in earlier sessions, but never the one
-  // that was explicitly opened via the URL.
+  // Drop reels hidden in earlier sessions, but never the one that was
+  // explicitly opened via the URL.
   const visibleReels = React.useMemo(() => {
     const hidden = hiddenAtLoadRef.current;
     if (!hidden || hidden.size === 0) return allReels;
@@ -2152,6 +2153,25 @@ const Reels = () => {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allReels, id, fb.loaded]);
+
+  // CHANGED (buffering): only the first INITIAL_RENDER_COUNT reels are
+  // rendered; another RENDER_BATCH is added each time the visitor
+  // scrolls within ~3 screens of the end. (These hooks must stay ABOVE
+  // the early returns below.)
+  const [renderCount, setRenderCount] = useState(INITIAL_RENDER_COUNT);
+  const [moreNode, setMoreNode] = useState(null);
+
+  useEffect(() => {
+    if (!moreNode) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) setRenderCount((n) => n + RENDER_BATCH);
+      },
+      { rootMargin: "300% 0px" },
+    );
+    observer.observe(moreNode);
+    return () => observer.disconnect();
+  }, [moreNode]);
 
   const requestedReelMissing =
     Boolean(id) &&
@@ -2184,8 +2204,8 @@ const Reels = () => {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  // CHANGED (feedback): also wait for the user's feedback to load so hidden
-  // reels never flash on screen.
+  // Also wait for the user's feedback to load so hidden reels never
+  // flash on screen.
   if (dbLoading || !fb.loaded) {
     return (
       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "60vh", color: "white", flexDirection: "column", gap: "16px" }}>
@@ -2256,12 +2276,18 @@ const Reels = () => {
       </button>
 
       <div className="reels_container">
-        {visibleReels.map((reel) => (
+        {/* CHANGED (buffering): render only the first `renderCount`
+            reels; the 1px sentinel below adds more as the visitor
+            nears the end. */}
+        {visibleReels.slice(0, renderCount).map((reel) => (
           <ReelItem key={reel.id} reel={reel} fb={fb} />
         ))}
+        {renderCount < visibleReels.length && (
+          <div ref={setMoreNode} style={{ height: 1 }} aria-hidden="true" />
+        )}
       </div>
 
-      {/* NEW (feedback): confirmation + Undo for Interested / Not interested. */}
+      {/* Confirmation + Undo for Interested / Not interested. */}
       <FeedbackToast fb={fb} />
     </>
   );

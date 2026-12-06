@@ -1428,15 +1428,19 @@ const Video = ({ sideNavbar }) => {
 
     if (Hls.isSupported()) {
       const hls = new Hls({
-        // Keep a modest forward buffer — enough to absorb network
-        // hiccups without holding minutes of unwatched video in memory.
-        maxBufferLength: 30,
+        maxBufferLength: 20,
+        backBufferLength: 20,
+        capLevelToPlayerSize: true,
+        startLevel: 0,
         enableWorker: true,
       });
       hls.loadSource(hlsUrl);
       hls.attachMedia(vid);
       hls.on(Hls.Events.ERROR, (_event, data) => {
-        if (data?.fatal) {
+        if (!data?.fatal) return;
+        if (data.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
+        else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
+        else {
           console.error("hls.js fatal error:", data);
           setVideoError(true);
         }

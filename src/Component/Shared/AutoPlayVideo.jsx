@@ -5,52 +5,54 @@ import React, { useRef, useState, useEffect } from "react";
 // (VideoFeedCard, ReelsStrip). Save as:
 //   src/Component/Shared/AutoPlayVideo.jsx
 //
-// Why it exists: mounting a brand-new <video> at the moment a card
-// should start playing makes the browser connect, fetch the header,
-// download the first chunk and decode — that wait is the visible
-// "buffering". This component fixes that three ways:
+// What it does:
+//   1. ONE element, kept mounted. The parent flips `active`, and we call
+//      play()/pause() on the same element.
+//   2. HIDES THE WAIT. If a poster/thumbnail is given, the video stays
+//      invisible until the browser reports it is actually playing, then
+//      cross-fades in over the thumbnail the parent renders underneath.
 //
-//   1. ONE element, kept mounted. It's never created/destroyed on
-//      hover or scroll; the parent just flips `active`, and we call
-//      play()/pause() on the same element (like PostVideo does).
-//   2. PRELOAD AHEAD. Once the card is within ~400px of the screen
-//      (any direction, so it works for vertical feeds AND the
-//      horizontal reels strip) the source is attached with
-//      preload="auto", so the first seconds are already buffered by
-//      the time the card is actually on screen. Cards further away
-//      load nothing at all, so a long strip doesn't download every
-//      clip. (Data Saver users get preload="metadata" instead.)
-//   3. HIDE THE WAIT. If a poster/thumbnail is given, the video stays
-//      invisible until the browser reports it is actually playing,
-//      then cross-fades in over the thumbnail the parent renders
-//      underneath — so the person never sees a spinner or black frame.
-//      With no poster, the video itself shows its first frame.
+// CHANGED (buffering fix) — the old version attached the source with
+// preload="auto" as soon as a card was within 400px, and never let go.
+// In a feed with many video cards and a reels strip, that meant a dozen
+// full video downloads fighting each other (and the clip actually
+// playing), plus every clip scrolled past stayed loaded in memory and
+// kept a hardware decoder busy. Now:
+//
+//   • Only the ACTIVE (playing) clip uses preload="auto".
+//   • Clips that are merely near the screen load just metadata + the
+//     first frame (preloadMode, default "metadata"), so they are ready
+//     to start quickly without hogging bandwidth.
+//   • Clips that are far away load nothing, and clips that scroll far
+//     away are RELEASED (src removed, load() called), which frees the
+//     network connection, memory and decoder. Phones only have a few
+//     hardware decoders, so this matters a lot for smooth playback.
+//
+// Pass preloadMode="auto" only for a clip you KNOW plays next.
 //
 // Always muted (browsers block unmuted autoplay). Parent should render
 // this inside a position:relative wrapper; it fills it absolutely and
 // ignores pointer events so taps still hit the card underneath.
 //
-// NEW (auto-advance): optional `onEnded` prop. When it is provided the
-// clip does NOT loop; when the clip ends, `onEnded()` is called:
-//   - return true  -> the parent handled it (e.g. scrolled to the next
-//                     item); nothing else happens here.
+// Auto-advance: optional `onEnded` prop. When provided the clip does NOT
+// loop; when it ends, `onEnded()` is called:
+//   - return true  -> the parent handled it (e.g. scrolled to the next item)
 //   - return false -> nothing to advance to, so the clip replays.
-// When `onEnded` is NOT provided, behaviour is exactly as before (the
-// clip loops), so other users of this component are unaffected.
+// Without `onEnded` the clip loops, as before.
 // ─────────────────────────────────────────────────────────────────────
 
-const NEAR_MARGIN = "400px";
+// How far outside the screen a clip may be and still count as "near".
+// The same margin is used to attach AND to release, so a clip is only
+// released once it is well out of sight.
+const NEAR_MARGIN = "600px";
 
 const AutoPlayVideo = ({
   src,
   poster,
   active,
-  // NEW: what to fetch once the card is near the screen. "auto" (default)
-  // buffers ahead for cards that are about to play; use "metadata" for
-  // pure still-frame thumbnails (e.g. the Video page suggestions) so a
-  // long list of them doesn't download real video data.
-  preloadMode = "auto",
-  // NEW (auto-advance): see the note at the top of the file.
+  // What non-playing, near-screen clips fetch. "metadata" (default) is
+  // the header + first frame only. Use "auto" for a clip that plays next.
+  preloadMode = "metadata",
   onEnded,
   className = "",
   style,
@@ -59,23 +61,38 @@ const AutoPlayVideo = ({
   const [near, setNear] = useState(false);
   const [playing, setPlaying] = useState(false);
 
-  // Start loading once the card is near the viewport (and keep it loaded
-  // afterwards, so scrolling back doesn't re-download from zero).
+  // Track "near the screen" continuously (not one-shot), so far-away
+  // clips can be released again.
   useEffect(() => {
     const node = videoRef.current;
-    if (!node || near) return;
+    if (!node) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setNear(true);
+      return;
+    }
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setNear(true);
-          observer.disconnect();
-        }
-      },
+      ([entry]) => setNear(entry.isIntersecting),
       { rootMargin: NEAR_MARGIN },
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [near]);
+  }, []);
+
+  // Release the network connection / memory / decoder of a clip that has
+  // scrolled far away. React has already removed the src attribute
+  // (src={near ? src : undefined}); load() is what actually tells the
+  // browser to drop the old resource.
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v || near || active) return;
+    if (v.networkState !== 0 /* NETWORK_EMPTY */) {
+      try {
+        v.removeAttribute("src");
+        v.load();
+      } catch (_) {}
+    }
+    setPlaying(false);
+  }, [near, active]);
 
   // Play / pause the SAME element as `active` changes. Only rewinds if
   // it was actually playing — an idle still-frame thumbnail (src with a
@@ -101,8 +118,8 @@ const AutoPlayVideo = ({
     }
   }, [active, near]);
 
-  // NEW (auto-advance): the clip reached its end (only fires when `loop`
-  // is off, i.e. when an `onEnded` handler was supplied).
+  // The clip reached its end (only fires when `loop` is off, i.e. when
+  // an `onEnded` handler was supplied).
   const handleEnded = () => {
     const handled = onEnded ? onEnded() : false;
     if (handled === false) {
@@ -118,7 +135,15 @@ const AutoPlayVideo = ({
 
   const saveData =
     typeof navigator !== "undefined" && navigator.connection?.saveData;
-  const preload = near ? (saveData ? "metadata" : preloadMode) : "none";
+
+  // Only the clip that is actually playing gets the full-buffer setting.
+  const preload = !near
+    ? "none"
+    : active && !saveData
+      ? "auto"
+      : saveData
+        ? "metadata"
+        : preloadMode;
 
   const visible = !poster || (active && playing);
 

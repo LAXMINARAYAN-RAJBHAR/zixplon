@@ -17,43 +17,48 @@ import ExpandableText from "../../Component/ExpandableText/ExpandableText";
 // PERF: AutoPlayVideo import removed — the suggestions list no longer
 // mounts a <video> element per suggestion (see SuggestionThumb below).
 import CommentMediaPicker from "../../Component/Shared/CommentMediaPicker";
-// Attached-song mini player — shown when a video carries `song`
+// NEW: attached-song mini player — shown when a video carries `song`
 // ({ title, artist, cover, url }), same component used in PostCard.jsx /
 // Reels.jsx / PostComposer.jsx / VideoUpload.jsx.
 import SongAttachmentCard from "../../Component/Shared/SongAttachmentCard";
-// Hover-to-preview wrapper for thumbnails — used in the suggestions
+// NEW: hover-to-preview wrapper for thumbnails — used in the suggestions
 // sidebar below, same component the Home feed cards use.
 import PreviewThumb from "../../Component/Shared/PreviewThumb";
-// hls.js gives adaptive-bitrate HLS playback in every browser that
+// NEW: hls.js gives adaptive-bitrate HLS playback in every browser that
 // doesn't support it natively (i.e. everything except Safari/iOS).
 // Install with: npm install hls.js
 // If your video_url values are still plain .mp4 (no .m3u8 manifest),
 // this whole path is a no-op and playback falls back to the existing
-// <source> tag exactly as before.
+// <source> tag exactly as before — nothing breaks until you start
+// serving HLS manifests (e.g. via Cloudflare Stream).
 import Hls from "hls.js";
-// "Retry sound after the visitor's next interaction" gate used by the
-// Posts tab and the Home cards — see utils/audioUnlock.js.
+// NEW: same "retry sound after the visitor's next interaction" gate used
+// by the Posts tab and the Home cards — see utils/audioUnlock.js.
 import { onUserInteract } from "../../utils/audioUnlock";
-// Shared sound arbiter — the same one the Home feed cards, the
+// NEW: shared sound arbiter — the same one the Home feed cards, the
 // hover-preview thumbnails and the Reels page use, so only one thing on
 // the page has sound at a time. The player claims it while it is
 // genuinely audible (playing and unmuted), releases it the moment it is
 // muted/paused/unmounted, and goes quiet (mutes itself, keeps playing)
 // if something else claims it. `soundPrefs` is the shared mute
-// preference.
+// preference, so a mute/unmute chosen elsewhere carries into this page
+// and vice versa.
 import { claimSound, releaseSound, soundPrefs } from "../../utils/soundArbiter";
-// Fresh random order for next/prev/suggestions on every load.
+// NEW: fresh random order for next/prev/suggestions on every load.
 import { shuffleArray } from "../../utils/shuffleArray";
-// Interested / Not interested for videos.
+// NEW (feedback): Interested / Not interested for videos.
 import useContentFeedback, { FeedbackToast } from "../../hooks/useContentFeedback";
-// A small prompt appears when the visitor meets a NEW creator's video
-// after they've already gone through a few videos — see
-// src/hooks/useFeedbackPrompt.jsx for the exact rules.
+// NEW (feedback prompt): Interested / Not interested is no longer listed in
+// the ⋮ menu of every video. Instead a small prompt appears when the
+// visitor meets a NEW creator's video after they've already gone through a
+// few videos — see src/hooks/useFeedbackPrompt.jsx for the exact rules.
 import useFeedbackPrompt, { FeedbackPrompt } from "../../hooks/useFeedbackPrompt";
-// NOTE: notifyUser() is not used in this file. Like/comment
-// notifications are owned by the notify_on_like / notify_on_comment DB
-// triggers, and Connect requests/accepts by the notify_on_subscribe /
-// notify_on_connect_accept DB triggers — see
+// NOTE: notifyUser() is no longer imported/used anywhere in this file.
+// Like/comment notifications are owned by the notify_on_like /
+// notify_on_comment DB triggers (client-side calls were removed earlier
+// since they duplicated the trigger's own notification), and Connect
+// requests/accepts are now owned by the notify_on_subscribe /
+// notify_on_connect_accept DB triggers the same way — see
 // connection_request_migration.sql.
 
 // ── Relative-time formatter for comment/upload timestamps (e.g. "3h ago").
@@ -62,9 +67,11 @@ import useFeedbackPrompt, { FeedbackPrompt } from "../../hooks/useFeedbackPrompt
 //    as strings like "2024-06-01 10:00:00" — no "T", no "Z", no offset.
 //    `new Date(...)` parses a string in that shape as LOCAL time, not
 //    UTC, which silently shifts every relative time by the browser's
-//    UTC offset. If the string has no explicit timezone marker, we
-//    treat it as UTC before parsing. Strings that already carry a "Z"
-//    or a numeric offset pass through unchanged.
+//    UTC offset (e.g. showing "5h ago" for a comment posted seconds
+//    ago, for a user in UTC+5:30). If the string has no explicit
+//    timezone marker, we now treat it as UTC before parsing. Strings
+//    that already carry a "Z" or a numeric offset (i.e. a proper
+//    `timestamptz` column) pass through unchanged.
 import DoubleTapHint from "../../Component/Shared/DoubleTapHint";
 
 const timeAgo = (dateStr) => {
@@ -109,8 +116,8 @@ const stubTranslateToHindi = (text) => {
 // ── Single comment row — used for both top-level comments and their
 //    (one level deep) replies. Renders the kebab menu (Share/Report/
 //    Save), Like/Dislike with counts, a Reply button (top-level only),
-//    the Translate-to-Hindi toggle, and an attached GIF/sticker image
-//    when the comment has one (comment.attachmentUrl).
+//    the Translate-to-Hindi toggle, and — NEW — an attached GIF/sticker
+//    image when the comment has one (comment.attachmentUrl).
 const VideoCommentRow = ({
   comment,
   currentUser,
@@ -225,7 +232,7 @@ const isUnsupportedFormat = (src) => {
   return ["avi", "wmv", "mkv", "flv"].includes(ext);
 };
 
-// HLS manifests are served as .m3u8. Everything else (mp4/webm/etc)
+// NEW: HLS manifests are served as .m3u8. Everything else (mp4/webm/etc)
 // keeps using the existing native <source> path untouched.
 const isHlsSource = (src) => !!src && /\.m3u8(\?.*)?$/i.test(src);
 
@@ -290,7 +297,7 @@ const requestFullscreenOn = (el) => {
   else if (el.msRequestFullscreen) el.msRequestFullscreen();
 };
 
-// Checks whether an element actually supports being the fullscreen
+// NEW: checks whether an element actually supports being the fullscreen
 // target (arbitrary-element fullscreen isn't available everywhere — e.g.
 // iOS Safari only supports it on <video> itself), so we know whether to
 // fullscreen our wrapper <div> (keeps our custom controls visible)
@@ -311,12 +318,7 @@ const exitFullscreen = () => {
   else if (document.msExitFullscreen) document.msExitFullscreen();
 };
 
-// NEW: Picture in picture support check. False in browsers without the
-// API (e.g. Firefox desktop), in which case the ⋮ menu item is hidden.
-const isPipSupported = () =>
-  typeof document !== "undefined" && !!document.pictureInPictureEnabled;
-
-// Thumbnail for a suggestion card. Uses the stored thumbnail image
+// NEW: thumbnail for a suggestion card. Uses the stored thumbnail image
 // when it loads; if the URL is missing or the image fails, it shows a
 // plain placeholder.
 //
@@ -357,8 +359,8 @@ const Video = ({ sideNavbar }) => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Interested / Not interested for this video and for the suggestions
-  // list.
+  // NEW (feedback): Interested / Not interested for this video and for
+  // the suggestions list.
   const fb = useContentFeedback();
 
   // ── Trending mode: if we arrived here via the homepage "Trending Now"
@@ -368,7 +370,7 @@ const Video = ({ sideNavbar }) => {
   const fromTrending = location.state?.fromTrending || false;
   const trendingIds = location.state?.trendingIds || null;
 
-  // Profile mode — if we arrived from a profile's Videos tab,
+  // NEW: Profile mode — if we arrived from a profile's Videos tab,
   // location.state carries `profileQueue` (that profile's videos in
   // UPLOAD SEQUENCE: oldest first, newest last). Next / Prev / autoplay /
   // the suggestions list then follow that same ascending order instead
@@ -385,19 +387,22 @@ const Video = ({ sideNavbar }) => {
 
   const [dbVideos, setDbVideos] = useState([]);
   const [dbLoading, setDbLoading] = useState(true);
-  // connectionStatus: null | "pending" | "accepted", same three-state
-  // model as PostCard.jsx / Reels.jsx.
+  // CHANGED: isConnected (boolean) → connectionStatus (null | "pending" |
+  // "accepted"), same three-state model as PostCard.jsx / Reels.jsx.
   const [connectionStatus, setConnectionStatus] = useState(null);
   const [message, setMessage] = useState("");
   const [autoPlay, setAutoPlay] = useState(true);
   const [showControls, setShowControls] = useState(true);
   const [videoError, setVideoError] = useState(false);
-  // Tracks whether THIS video has actually started playing in the
+  // NEW: tracks whether THIS video has actually started playing in the
   // browser, independent of what its file extension suggests.
   // isUnsupportedFormat() below only guesses from the URL (e.g. ".mkv"),
   // which says nothing about whether the container's actual codec is
-  // playable. Without this flag, the "format may not be supported"
-  // banner stayed up forever even once playback had clearly succeeded.
+  // playable — MKV can hold perfectly playable H.264/AAC just as easily
+  // as something the browser can't decode. Without this flag, the
+  // "format may not be supported" banner stayed up forever even once
+  // playback had clearly succeeded, since nothing ever cleared it in
+  // that case — only an actual videoError did.
   //
   // PERF: this flag is also what gates the next-video preload below, so
   // the next clip is only warmed up once THIS one is actually playing.
@@ -413,16 +418,13 @@ const Video = ({ sideNavbar }) => {
   const [videoMeta, setVideoMeta] = useState(null);
   const [channelAvatar, setChannelAvatar] = useState(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  // NEW: true while the video is playing in the browser's Picture in
-  // picture mini window.
-  const [isPip, setIsPip] = useState(false);
 
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
   const moreMenuRef = useRef(null);
 
-  // Per-comment feature state — kebab menu, one-level replies, and the
-  // translate-to-Hindi toggle (per comment id). Mirrors Reels.jsx.
+  // NEW: per-comment feature state — kebab menu, one-level replies, and
+  // the translate-to-Hindi toggle (per comment id). Mirrors Reels.jsx.
   const [commentMenuOpenId, setCommentMenuOpenId] = useState(null);
   const [replyingToId, setReplyingToId] = useState(null);
   const [replyText, setReplyText] = useState("");
@@ -430,20 +432,20 @@ const Video = ({ sideNavbar }) => {
   const [savedToast, setSavedToast] = useState(false);
   const [reportCommentTarget, setReportCommentTarget] = useState(null);
 
-  // Emoji/GIF/Sticker picker open state — one for the main comment
+  // NEW: Emoji/GIF/Sticker picker open state — one for the main comment
   // box, one for whichever reply row is currently open. Both reset
   // whenever the reply target changes (see onReplyClick below).
   const [showCommentEmoji, setShowCommentEmoji] = useState(false);
   const [showReplyEmoji, setShowReplyEmoji] = useState(false);
 
-  // Lets the person hide the controls row while in fullscreen
+  // NEW: lets the person hide the controls row while in fullscreen
   // (toggled from the ⋮ "More" menu), so the video isn't partly covered.
   // The "More" button itself always stays visible so they can bring the
   // row back. Only meaningful in fullscreen — reset below whenever
   // fullscreen is exited so it doesn't carry over.
   const [fullscreenActionsHidden, setFullscreenActionsHidden] = useState(false);
 
-  // True only while the video is muted because the browser BLOCKED
+  // NEW: true only while the video is muted because the browser BLOCKED
   // unmuted autoplay, or because another card took over the page's sound
   // (as opposed to the visitor muting it themselves). Drives the "Tap to
   // unmute" pill over the player.
@@ -499,22 +501,22 @@ const Video = ({ sideNavbar }) => {
   const loggedInUser = localStorage.getItem("username") || "Guest";
   const controlsTimer = useRef(null);
   const videoRef = useRef(null);
-  // Ref on the wrapper that contains the video stage AND the controls
-  // row (Prev/Autoplay/Next + Like/Dislike/Share/Fullscreen/More) that
-  // sits BELOW the video. Fullscreening THIS element instead of the bare
-  // <video> is what keeps our custom controls available once fullscreen
-  // — fullscreening the <video> alone only shows the video and native
-  // chrome.
+  // NEW: ref on the wrapper that contains the video stage AND the
+  // controls row (Prev/Autoplay/Next + Like/Dislike/Share/Fullscreen/
+  // More) that now sits BELOW the video. Fullscreening THIS element
+  // instead of the bare <video> is what keeps our custom controls
+  // available once fullscreen — fullscreening the <video> alone only
+  // shows the video and native chrome.
   const playerWrapperRef = useRef(null);
-  // Holds the active hls.js instance so we can tear it down cleanly
+  // NEW: holds the active hls.js instance so we can tear it down cleanly
   // whenever the video changes or the component unmounts — hls.js runs
   // its own internal buffering/worker threads that leak if left running.
   const hlsInstanceRef = useRef(null);
-  // Holds the off-DOM <video> element used to prefetch the next clip in
-  // the background (see the preloading effect below).
+  // NEW: holds the off-DOM <video> element used to prefetch the next
+  // clip in the background (see the preloading effect below).
   const preloadVideoElRef = useRef(null);
 
-  // Sound-first autoplay bookkeeping.
+  // NEW: sound-first autoplay bookkeeping.
   //  - autoMutedRef mirrors the autoMuted state for use inside
   //    callbacks/listeners that outlive a render. It is true whenever
   //    the player is muted by US (blocked autoplay, or another card
@@ -530,23 +532,24 @@ const Video = ({ sideNavbar }) => {
   const unsubscribeInteractRef = useRef(null);
   const autoPausedRef = useRef(false);
 
-  // This player's identity in the shared sound arbiter (a Symbol is
+  // NEW: this player's identity in the shared sound arbiter (a Symbol is
   // unique per instance).
   const arbiterIdRef = useRef(null);
   if (arbiterIdRef.current === null) arbiterIdRef.current = Symbol("video");
 
-  // Hidden <audio> element for an attached song, kept in lockstep with
-  // the video's own play/pause/mute state so it "autoplays along with"
-  // the video rather than being a separate manual preview — see the
-  // sync effect below.
+  // NEW: hidden <audio> element for an attached song, kept in lockstep
+  // with the video's own play/pause/mute state so it "autoplays along
+  // with" the video rather than being a separate manual preview — see
+  // the sync effect below.
   const songAudioRef = useRef(null);
   const [songPlaying, setSongPlaying] = useState(false);
 
-  // Unique per-mount suffix for this page's connection-status realtime
-  // channel (see the connection useEffect below). Supabase's client
-  // REUSES a channel object whenever `.channel(name)` is called with a
-  // name that's already subscribed elsewhere — this guards against the
-  // same crash covered in PostCard.jsx / Reels.jsx.
+  // NEW: unique per-mount suffix for this page's connection-status
+  // realtime channel (see the connection useEffect below). Supabase's
+  // client REUSES a channel object whenever `.channel(name)` is called
+  // with a name that's already subscribed elsewhere — this guards
+  // against the same crash covered in PostCard.jsx / Reels.jsx (e.g. a
+  // fast remount briefly overlapping the previous channel's teardown).
   const channelInstanceIdRef = useRef(Math.random().toString(36).slice(2));
 
   useViewTracker({
@@ -575,14 +578,15 @@ const Video = ({ sideNavbar }) => {
       setIsFullscreen(fsActive);
       if (!fsActive) setFullscreenActionsHidden(false);
 
-      // Force landscape while fullscreen on mobile — without this, the
-      // browser's Fullscreen API just fills the screen in whatever
+      // NEW: force landscape while fullscreen on mobile — without this,
+      // the browser's Fullscreen API just fills the screen in whatever
       // orientation the phone already is (usually portrait), instead of
       // rotating to widescreen like a native video player would.
       // Safari/iOS doesn't implement the Screen Orientation Lock API at
       // all (guarded below, so this simply no-ops there) — on iOS the
       // native fullscreen video player already rotates with the device
-      // on its own. Some Android browsers can also reject the lock call.
+      // on its own. Some Android browsers can also reject the lock call
+      // (e.g. certain manufacturer overrides).
       const screenOrientation = window.screen && window.screen.orientation;
       if (screenOrientation && typeof screenOrientation.lock === "function") {
         if (fsActive && isMobile) {
@@ -607,7 +611,7 @@ const Video = ({ sideNavbar }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isMobile]);
 
-  // Fullscreens the wrapper <div> (playerWrapperRef) instead of the
+  // CHANGED: fullscreens the wrapper <div> (playerWrapperRef) instead of the
   // bare <video> element, so our custom controls row (Prev/Autoplay/Next +
   // Like/Dislike/Share/Fullscreen/More) stays mounted and available in
   // fullscreen — see video.css ".is-fullscreen" rules for the floating
@@ -627,42 +631,6 @@ const Video = ({ sideNavbar }) => {
       requestFullscreenOn(videoRef.current);
     }
   };
-
-  // NEW: Picture in picture — moved out of the browser's own ⋮ menu into
-  // OUR ⋮ menu (the browser's menu is hidden in video.css). Enters the
-  // mini player, or leaves it if it is already open.
-  const handlePictureInPicture = async () => {
-    const vid = videoRef.current;
-    setShowMoreMenu(false);
-    if (!vid) return;
-    try {
-      if (document.pictureInPictureElement) {
-        await document.exitPictureInPicture();
-      } else if (document.pictureInPictureEnabled) {
-        await vid.requestPictureInPicture();
-      }
-    } catch (err) {
-      console.error("Picture in picture failed:", err);
-    }
-  };
-
-  // NEW: keep `isPip` in sync with the video element (also when the
-  // person closes the mini window with its own ✕ / "back to tab"
-  // button). The <video> is re-created per video (key={video.id}), so
-  // the listeners are re-attached whenever the video changes.
-  useEffect(() => {
-    const vid = videoRef.current;
-    if (!vid) return;
-    const on = () => setIsPip(true);
-    const off = () => setIsPip(false);
-    vid.addEventListener("enterpictureinpicture", on);
-    vid.addEventListener("leavepictureinpicture", off);
-    setIsPip(document.pictureInPictureElement === vid);
-    return () => {
-      vid.removeEventListener("enterpictureinpicture", on);
-      vid.removeEventListener("leavepictureinpicture", off);
-    };
-  }, [dbLoading, id]);
 
   useEffect(() => {
     const fetchDbVideos = async () => {
@@ -684,9 +652,10 @@ const Video = ({ sideNavbar }) => {
           tags: [v.category || "All"],
           description: v.description || "",
           created_at: v.created_at,
-          // Attached song ({ title, artist, cover, url }), location
-          // name, feeling, and the creator's chosen mix between the
-          // original clip's own audio and the attached song — requires:
+          // NEW: attached song ({ title, artist, cover, url }),
+          // location name, feeling, and the creator's chosen mix
+          // between the original clip's own audio and the attached
+          // song — requires:
           //   alter table videos add column song jsonb;
           //   alter table videos add column location_name text;
           //   alter table videos add column feeling text;
@@ -697,7 +666,7 @@ const Video = ({ sideNavbar }) => {
           original_audio_volume: v.original_audio_volume ?? 1,
           isDb: true,
         }));
-        // Shuffled ONCE per mount, so every fresh visit gets a
+        // NEW: shuffled ONCE per mount, so every fresh visit gets a
         // different Next/Prev order and suggestions list instead of the
         // same newest-first sequence. Navigating between videos while
         // this component stays mounted keeps the same shuffled order, so
@@ -751,10 +720,10 @@ const Video = ({ sideNavbar }) => {
   const prevVideo =
     allVideos[currentIndex - 1] || allVideos[allVideos.length - 1];
 
-  // Asks "Interested / Not interested?" only when the visitor meets a
-  // NEW creator's video after already going through a few videos (rules
-  // live in src/hooks/useFeedbackPrompt.jsx). Skipped on your own
-  // videos, for guests, and when this video was already rated.
+  // NEW (feedback prompt): asks "Interested / Not interested?" only when
+  // the visitor meets a NEW creator's video after already going through a
+  // few videos (rules live in src/hooks/useFeedbackPrompt.jsx). Skipped on
+  // your own videos, for guests, and when this video was already rated.
   // NOTE: this is a hook, so it must stay ABOVE the early returns below
   // (the loading / "Video not found" screens).
   const promptCreator = video?.username || video?.channel?.toLowerCase();
@@ -776,7 +745,7 @@ const Video = ({ sideNavbar }) => {
   };
 
   // "Not interested" hides this video from suggestions and moves on to the
-  // next one.
+  // next one — same behaviour the ⋮ menu item used to have.
   const handlePromptNotInterested = () => {
     feedbackPrompt.dismiss();
     fb.markNotInterested("video", id);
@@ -806,8 +775,8 @@ const Video = ({ sideNavbar }) => {
     }
   }, [video?.id, video?.isDb, loggedInUser]);
 
-  // Reads `status` so the button can render its three states (Connect /
-  // Requested / ✓ Connected) instead of just on/off.
+  // CHANGED: now also reads `status` so the button can render its three
+  // states (Connect / Requested / ✓ Connected) instead of just on/off.
   useEffect(() => {
     const userId = localStorage.getItem("userId");
     if (!userId || !video) return;
@@ -839,7 +808,9 @@ const Video = ({ sideNavbar }) => {
     // Realtime filters can only match a single column server-side, so
     // this subscribes on connector_id (always this viewer's own userId
     // — set at insert time in handleConnect below) and narrows to this
-    // specific channel client-side.
+    // specific channel client-side. Same per-user channel-scoping
+    // pattern already used for the notifications/DM-badge channels in
+    // Navbar.jsx and the connection-status channel in PostCard.jsx.
     const channel = supabase
       .channel(
         `video-connection-${userId}-${channelUsername}-${channelInstanceIdRef.current}`,
@@ -891,18 +862,20 @@ const Video = ({ sideNavbar }) => {
     loadChannelAvatar();
   }, [video?.id, video?.username, video?.channel]);
 
-  // Same debounce/disable guard as PostCard.jsx and Reels.jsx.
+  // NEW: same debounce/disable guard as PostCard.jsx and Reels.jsx.
   const [connectLoading, setConnectLoading] = useState(false);
 
-  // ── Connect / Withdraw-Disconnect — wired identically to
+  // ── Connect / Withdraw-Disconnect — now wired identically to
   //    PostCard.jsx and Reels.jsx: dispatch "openLogin" instead of
   //    alert() when logged out, a self-connect guard, a connectLoading
   //    guard against double-fires, optimistic status transitions with
   //    rollback + console.error logging on failure. A fresh Connect
-  //    click inserts as status: "pending" — the other person has to
-  //    accept it (from the Notifications page) before the connection is
-  //    "accepted". No notifyUser() call on insert — the
-  //    notify_on_subscribe DB trigger owns that notification.
+  //    click inserts as status: "pending" instead of connecting
+  //    instantly — the other person has to accept it (from the
+  //    Notifications page) before the connection is "accepted". No
+  //    notifyUser() call on insert anymore — the notify_on_subscribe DB
+  //    trigger owns that notification now, so a client-side call here
+  //    would duplicate it.
   const handleConnect = async () => {
     if (!localStorage.getItem("username")) {
       window.dispatchEvent(new CustomEvent("openLogin"));
@@ -962,9 +935,9 @@ const Video = ({ sideNavbar }) => {
   };
   const handleVideoError = () => setVideoError(true);
 
-  // "Tap to unmute" pill — lifts a browser-forced (or other-card-forced)
-  // mute right away (this click IS the user gesture the browser was
-  // waiting for).
+  // NEW: "Tap to unmute" pill — lifts a browser-forced (or
+  // other-card-forced) mute right away (this click IS the user gesture
+  // the browser was waiting for).
   const handleUnmuteClick = (e) => {
     e.stopPropagation();
     unsubscribeInteractRef.current?.();
@@ -1046,12 +1019,12 @@ const Video = ({ sideNavbar }) => {
     setTimeout(() => setShareToast(false), 2500);
   };
 
-  // Accepts an optional parentId — omitted (or null) for a fresh
-  // top-level comment, or a top-level comment's id when posting a
+  // CHANGED: now accepts an optional parentId — omitted (or null) for a
+  // fresh top-level comment, or a top-level comment's id when posting a
   // reply. Reads from either `message` (top-level) or replyText (reply),
   // resetting the right one on success.
   //
-  // Also accepts an optional `attachment` — { url, type } — for a
+  // NEW: also accepts an optional `attachment` — { url, type } — for a
   // GIF/sticker picked from CommentMediaPicker. When present, the
   // comment posts immediately with that as its attachment_url/
   // attachment_type, independent of whatever's currently typed (mirrors
@@ -1108,7 +1081,7 @@ const Video = ({ sideNavbar }) => {
     }
   };
 
-  // Like / Dislike a single comment (top-level or reply) — same
+  // NEW: Like / Dislike a single comment (top-level or reply) — same
   // mutually-exclusive toggle pattern as PostCard.jsx's
   // handleCommentReaction / Reels.jsx's toggleCommentReaction.
   const toggleCommentReaction = async (comment, type) => {
@@ -1151,7 +1124,7 @@ const Video = ({ sideNavbar }) => {
     }
   };
 
-  // Kebab menu "Save" action — toggles the current user in the
+  // NEW: kebab menu "Save" action — toggles the current user in the
   // comment's saved_by list.
   const toggleSaveComment = async (comment) => {
     const userId = localStorage.getItem("userId");
@@ -1177,9 +1150,9 @@ const Video = ({ sideNavbar }) => {
     if (error) console.error("toggleSaveComment error:", error);
   };
 
-  // Kebab menu "Share" action — copies a link back to this video with
-  // the comment's id tagged on, same URL shape used for the video-level
-  // Share button.
+  // NEW: kebab menu "Share" action — copies a link back to this video
+  // with the comment's id tagged on, same URL shape used for the
+  // video-level Share button.
   const handleShareComment = (comment) => {
     const shareId = video?.short_id || id;
     const url = `https://zixplon.in/s/video/${encodeURIComponent(shareId)}?comment=${comment.id}`;
@@ -1189,8 +1162,8 @@ const Video = ({ sideNavbar }) => {
     setTimeout(() => setShareToast(false), 2500);
   };
 
-  // Per-comment translate toggle, backed by the stub dictionary near the
-  // top of this file.
+  // NEW: per-comment translate toggle, backed by the stub dictionary
+  // near the top of this file.
   const toggleTranslate = (commentId) => {
     setTranslatedIds((prev) => {
       const next = new Set(prev);
@@ -1300,11 +1273,12 @@ const Video = ({ sideNavbar }) => {
     loadLikes();
   }, [id]);
 
-  // Pulls liked_by / disliked_by / saved_by / parent_comment_id /
-  // attachment_url / attachment_type (see comment_features_migration.sql
-  // + the attachment_url/attachment_type migration for GIF/sticker
-  // comments), and orders ascending so top-level comments and their
-  // replies build into a proper thread — see the render below.
+  // CHANGED: now also pulls liked_by / disliked_by / saved_by /
+  // parent_comment_id / attachment_url / attachment_type (see
+  // comment_features_migration.sql + the attachment_url/attachment_type
+  // migration for GIF/sticker comments), and orders ascending so
+  // top-level comments and their replies build into a proper thread —
+  // see the render below.
   useEffect(() => {
     const loadComments = async () => {
       setCommentsLoading(true);
@@ -1346,7 +1320,7 @@ const Video = ({ sideNavbar }) => {
     scrollToTopDeferred();
   }, [id]);
 
-  // Reset/restart the attached song whenever the video changes.
+  // NEW: reset/restart the attached song whenever the video changes.
   // video.song is looked up fresh each render from `video`, so this
   // just needs to reset playback position and let the play/pause
   // listeners in the sync effect below take it from there.
@@ -1358,16 +1332,20 @@ const Video = ({ sideNavbar }) => {
     setSongPlaying(false);
   }, [id]);
 
-  // Mirror the <video>'s play/pause/mute state onto the attached song's
-  // <audio> element, so the two always start and stop together — the
-  // song autoplays along with the video and pauses when it does.
+  // NEW: mirror the <video>'s play/pause/mute state onto the attached
+  // song's <audio> element, so the two always start and stop together —
+  // the song autoplays along with the video and pauses when it does.
   //
-  // The video's volume is set to the creator's chosen mix
-  // (video.original_audio_volume, picked at upload time via the slider
-  // in VideoUpload.jsx) and the song always plays at full strength — so
-  // turning that mix down actually lets the attached song come through
-  // clearly. Only mute state is mirrored, since muting the player should
-  // silence everything, mix setting notwithstanding.
+  // CHANGED: this effect used to also mirror the video's VOLUME level
+  // onto the song (audio.volume = vid.volume), which meant the song
+  // always competed equally with whatever the video's own audio was
+  // doing. Now the video's volume is instead set to the creator's
+  // chosen mix (video.original_audio_volume, picked at upload time via
+  // the slider in VideoUpload.jsx) and the song always plays at full
+  // strength — so turning that mix down actually lets the attached
+  // song come through clearly instead of the two fighting for the same
+  // headroom. Only mute state is still mirrored, since muting the
+  // player should silence everything, mix setting notwithstanding.
   //
   // NOTE: during a blocked-autoplay fallback the video is muted, so the
   // song starts muted too (muted audio is always allowed to autoplay) —
@@ -1427,11 +1405,12 @@ const Video = ({ sideNavbar }) => {
     };
   }, [video?.id, video?.song, video?.original_audio_volume]);
 
-  // ── HLS playback ────────────────────────────────────────────────────
+  // ── HLS playback (NEW) ──────────────────────────────────────────────
   // Sets up hls.js (or hands off to native HLS on Safari) whenever the
   // current video's src is an .m3u8 source. For everything else (plain
   // mp4/webm/etc) this effect is a no-op and the existing <source> tag
-  // below handles playback exactly as before.
+  // below handles playback exactly as before — nothing changes for
+  // videos that aren't served as HLS yet.
   useEffect(() => {
     const vid = videoRef.current;
 
@@ -1484,7 +1463,7 @@ const Video = ({ sideNavbar }) => {
     };
   }, [video?.id, video?.src]);
 
-  // ── Sound-first autoplay with fallback ───────────────────────────────
+  // ── Sound-first autoplay with fallback (NEW) ─────────────────────────
   // The <video> below carries the `autoPlay` attribute with sound, which
   // browsers refuse on a fresh load / direct link / refresh (before any
   // click) — leaving the player sitting paused on its poster with no
@@ -1500,12 +1479,12 @@ const Video = ({ sideNavbar }) => {
   // Unmuting through any route clears the pill via the volumechange
   // listener.
   //
-  // The visitor's mute choice is the shared `soundPrefs.muted`
-  // (utils/soundArbiter.js). It is read when playback starts, and
-  // written whenever the visitor mutes/unmutes through the native
-  // controls — but never when WE mute (blocked autoplay, or another
-  // card taking the sound), which is what autoMutedRef tells the
-  // listener below.
+  // CHANGED: the visitor's mute choice is now the shared
+  // `soundPrefs.muted` (utils/soundArbiter.js) instead of "always try
+  // unmuted". It is read when playback starts, and written whenever the
+  // visitor mutes/unmutes through the native controls — but never when
+  // WE mute (blocked autoplay, or another card taking the sound), which
+  // is what autoMutedRef tells the listener below.
   useEffect(() => {
     const vid = videoRef.current;
     if (!vid || !video?.id) return;
@@ -1566,15 +1545,16 @@ const Video = ({ sideNavbar }) => {
     };
   }, [video?.id]);
 
-  // Shared sound arbiter (utils/soundArbiter.js). The player claims the
-  // sound only while it is genuinely audible — playing AND unmuted — and
-  // releases the claim the moment it is paused, muted (by the visitor,
-  // or by the blocked-autoplay fallback), ended, or unmounted. If
-  // something else claims the sound, the player goes QUIET: it mutes
-  // itself but keeps playing, and shows the "Tap to unmute" pill so the
-  // visitor can take the sound back (which, in turn, quiets whoever had
-  // it). Because this mute is flagged via autoMutedRef, it is NOT saved
-  // as the visitor's mute preference.
+  // NEW: shared sound arbiter (utils/soundArbiter.js). The player claims
+  // the sound only while it is genuinely audible — playing AND unmuted —
+  // and releases the claim the moment it is paused, muted (by the
+  // visitor, or by the blocked-autoplay fallback), ended, or unmounted.
+  // If something else claims the sound, the player goes QUIET: it mutes
+  // itself but keeps playing, as the arbiter's contract describes, and
+  // shows the "Tap to unmute" pill so the visitor can take the sound
+  // back (which, in turn, quiets whoever had it). Because this mute is
+  // flagged via autoMutedRef, it is NOT saved as the visitor's mute
+  // preference.
   useEffect(() => {
     const vid = videoRef.current;
     if (!vid || !video?.id) return;
@@ -1608,14 +1588,12 @@ const Video = ({ sideNavbar }) => {
     };
   }, [video?.id]);
 
-  // ── Scroll pause/resume ──────────────────────────────────────────────
+  // ── Scroll pause/resume (NEW) ────────────────────────────────────────
   // Pauses the video once the player has mostly scrolled out of view and
   // resumes it when it's back — same "only what's on screen plays"
   // behavior as the feed pages. Only playback that WE paused is resumed
   // (autoPausedRef), so a pause the visitor chose is respected. Skipped
-  // in fullscreen, and (NEW) while the video is playing in the Picture
-  // in picture mini window — otherwise scrolling the page would pause
-  // the mini player. Delete this effect if you'd rather the video keep
+  // in fullscreen. Delete this effect if you'd rather the video keep
   // playing while people read comments.
   useEffect(() => {
     const wrapper = playerWrapperRef.current;
@@ -1625,7 +1603,6 @@ const Video = ({ sideNavbar }) => {
       ([entry]) => {
         const vid = videoRef.current;
         if (!vid || getFullscreenElement()) return;
-        if (document.pictureInPictureElement === vid) return; // NEW
 
         if (!entry.isIntersecting || entry.intersectionRatio < 0.25) {
           if (!vid.paused) {
@@ -1644,17 +1621,20 @@ const Video = ({ sideNavbar }) => {
     return () => observer.disconnect();
   }, [video?.id]);
 
-  // ── Next-video preloading ───────────────────────────────────────────
+  // ── Next-video preloading (NEW) ─────────────────────────────────────
   // Warms the browser's cache for whatever comes next (respecting
   // autoplay / prev-next navigation) so the transition feels quicker.
   // - HLS sources: just prefetch the manifest itself (cheap — the actual
   //   segments stream in once hls.js takes over on navigation).
   // - Plain mp4/webm sources: spin up an off-DOM <video> element.
   //
-  // PERF: this waits until the CURRENT video is actually playing
-  // (hasPlayedSuccessfully) so the next clip never competes with the
-  // current one for bandwidth while it is still starting up / buffering,
-  // and preload is "metadata" (file header + first bytes only).
+  // PERF: two changes. (1) This now waits until the CURRENT video is
+  // actually playing (hasPlayedSuccessfully) so the next clip never
+  // competes with the current one for bandwidth while it is still
+  // starting up / buffering. (2) preload is "metadata" instead of "auto":
+  // it fetches only the file header and first bytes, not the whole next
+  // video. (With +faststart encoded files that is enough for a quick
+  // start.)
   useEffect(() => {
     if (!hasPlayedSuccessfully) return;
     if (!nextVideo?.src || nextVideo.id === video?.id) return;
@@ -1693,9 +1673,9 @@ const Video = ({ sideNavbar }) => {
 
   useEffect(() => {
     const vid = videoRef.current;
-    // Skip this reload-based quality switch for HLS sources — HLS
-    // handles adaptive bitrate internally via hls.js, so forcing a full
-    // vid.load() here would fight with it and cause visible stutter.
+    // CHANGED: skip this reload-based quality switch for HLS sources —
+    // HLS handles adaptive bitrate internally via hls.js, so forcing a
+    // full vid.load() here would fight with it and cause visible stutter.
     if (!vid || !video?.src?.includes("cloudinary.com") || isHlsSource(video.src)) return;
     const wasPlaying = !vid.paused;
     const resumeTime = vid.currentTime;
@@ -1762,8 +1742,8 @@ const Video = ({ sideNavbar }) => {
     );
   }
 
-  // Videos marked "Not interested" no longer show up in the suggestions
-  // list.
+  // CHANGED (feedback): videos marked "Not interested" no longer show up
+  // in the suggestions list.
   const suggestions = allVideos.filter(
     (v) => String(v.id) !== String(id) && !fb.isHidden("video", v.id),
   );
@@ -1773,9 +1753,9 @@ const Video = ({ sideNavbar }) => {
   const channelUsername = video.username || video.channel?.toLowerCase();
 
   const overlayVisible = isMobile ? mobileOverlayVisible : showControls;
-  // Drives whether the <source> child renders below — for HLS, the
-  // effect above sets .src (or hands the element to hls.js) directly, so
-  // no <source> child should be rendered at all.
+  // NEW: drives whether the <source> child renders below — for HLS,
+  // the effect above sets .src (or hands the element to hls.js)
+  // directly, so no <source> child should be rendered at all.
   const usingHls = isHlsSource(video.src);
 
   const connectLabel =
@@ -1788,7 +1768,7 @@ const Video = ({ sideNavbar }) => {
   const topLevelComments = [...allComments].filter((c) => !c.parentId).reverse();
   const repliesFor = (parentId) => allComments.filter((c) => c.parentId === parentId);
 
-  // The controls row sits BELOW the video and is always visible in
+  // NEW: the controls row sits BELOW the video and is always visible in
   // normal mode. In fullscreen it becomes a floating pill over the video
   // that fades out when idle (fs-hidden) and can be collapsed to just the
   // ⋮ button via "Hide controls" (fs-collapsed). See video.css.
@@ -1906,23 +1886,16 @@ const Video = ({ sideNavbar }) => {
               // needed for pixel-level access (e.g. drawing frames to a
               // <canvas>), which nothing in this component does — plain
               // <video controls> playback doesn't require it at all.
-              //
-              // CHANGED: the browser's own fullscreen button and ⋮ menu
-              // are hidden in video.css, so only OUR buttons remain.
-              // Picture in picture is NOT disabled — it is offered from
-              // our ⋮ menu instead (handlePictureInPicture).
-              // disableRemotePlayback removes the browser's "cast" entry.
               controlsList="nodownload noplaybackrate"
-              disableRemotePlayback
               onContextMenu={(e) => e.preventDefault()}
               className="video_youtube_video"
               onPlay={() => setIsVideoPlaying(true)}
               onPause={() => setIsVideoPlaying(false)}
-              // onPlaying fires only once the browser has actually
+              // NEW: onPlaying fires only once the browser has actually
               // resumed/started rendering frames (not just attempted to,
               // like onPlay can) — the most reliable "this is genuinely
               // decoding" signal available, which is what clears the
-              // extension-based format warning above.
+              // extension-based format warning below.
               onPlaying={() => setHasPlayedSuccessfully(true)}
               onEnded={handleVideoEnd}
               onError={handleVideoError}
@@ -1933,10 +1906,10 @@ const Video = ({ sideNavbar }) => {
               }
               poster={video.thumbnail}
             >
-              {/* For HLS sources, the effect above sets .src (or hands
-                  the element to hls.js) directly — no <source> child is
-                  rendered so it can't conflict with that. Non-HLS
-                  sources keep working exactly as before. */}
+              {/* CHANGED: for HLS sources, the effect above sets .src (or
+                  hands the element to hls.js) directly — no <source>
+                  child is rendered so it can't conflict with that.
+                  Non-HLS sources keep working exactly as before. */}
               {!usingHls && (
                 <source
                   src={getAdaptiveVideoSrc(
@@ -1951,9 +1924,9 @@ const Video = ({ sideNavbar }) => {
               Your browser does not support the video tag.
             </video>
 
-            {/* Hidden audio element for the attached song — playback is
-                entirely driven by the sync effect above, so this element
-                is never played/paused directly from JSX. */}
+            {/* NEW: hidden audio element for the attached song — playback
+                is entirely driven by the sync effect above, so this
+                element is never played/paused directly from JSX. */}
             {video.song && (
               <audio
                 ref={songAudioRef}
@@ -1984,10 +1957,10 @@ const Video = ({ sideNavbar }) => {
               active={hasPlayedSuccessfully && isVideoPlaying && !liked}
             />
 
-            {/* Shown only while the video is muted because the browser
-                blocked unmuted autoplay, or because another card took
-                over the page's sound. Tapping it (a real user gesture)
-                turns sound on. Also lifted automatically by the
+            {/* NEW: shown only while the video is muted because the
+                browser blocked unmuted autoplay, or because another card
+                took over the page's sound. Tapping it (a real user
+                gesture) turns sound on. Also lifted automatically by the
                 visitor's next tap/click elsewhere on the page when the
                 cause was blocked autoplay. Styled inline so no CSS file
                 change is needed.
@@ -2022,10 +1995,11 @@ const Video = ({ sideNavbar }) => {
               </button>
             )}
 
-            {/* Shown once when a NEW creator's video comes up after the
-                visitor has already gone through a few videos. Sits above
-                the "Tap to unmute" pill. The action buttons no longer
-                float over the video, so it can use the full width. */}
+            {/* NEW (feedback prompt): shown once when a NEW creator's video
+                comes up after the visitor has already gone through a few
+                videos. Sits above the "Tap to unmute" pill. The action
+                buttons no longer float over the video, so it can use the
+                full width. */}
             <FeedbackPrompt
               visible={feedbackPrompt.visible}
               kind="video"
@@ -2080,7 +2054,7 @@ const Video = ({ sideNavbar }) => {
                     title="Like"
                   >
                     <span className="video_like_inner">
-                      {/* Icon colour comes from CSS (inherits the
+                      {/* Icon colour now comes from CSS (inherits the
                           button's text colour), so it reads correctly on
                           the light bar below the video AND on the dark
                           fullscreen pill. */}
@@ -2139,7 +2113,7 @@ const Video = ({ sideNavbar }) => {
 
                 {showMoreMenu && (
                   <div className="video_more_dropdown">
-                    {/* Only offered in fullscreen — lets the person hide
+                    {/* NEW: only offered in fullscreen — lets the person hide
                           the controls so they don't sit over the video, keeping
                           only this ⋮ button around to bring them back. */}
                     {isFullscreen && (
@@ -2153,22 +2127,9 @@ const Video = ({ sideNavbar }) => {
                         {fullscreenActionsHidden ? "👁 Show controls" : "🙈 Hide controls"}
                       </div>
                     )}
-
-                    {/* NEW: Picture in picture — moved here from the
-                        browser's own ⋮ menu. Hidden in browsers that
-                        don't support the API. */}
-                    {isPipSupported() && (
-                      <div
-                        className="video_more_dropdown_item"
-                        onClick={handlePictureInPicture}
-                      >
-                        {isPip ? "🪟 Exit picture in picture" : "🪟 Picture in picture"}
-                      </div>
-                    )}
-
-                    {/* Interested / Not interested are not in this menu —
-                        they come from the first-time-creator prompt
-                        (<FeedbackPrompt /> above). */}
+                    {/* CHANGED (feedback): Interested / Not interested were
+                        removed from this menu — they now come from the
+                        first-time-creator prompt (<FeedbackPrompt /> above). */}
                     <div
                       className="video_more_dropdown_item"
                       onClick={() => {
@@ -2188,7 +2149,7 @@ const Video = ({ sideNavbar }) => {
         <div className="video_youtubeAbout">
           <div className="video_uTubeTitle">{video.title}</div>
 
-          {/* Feeling + location line, shown right under the title —
+          {/* NEW: feeling + location line, shown right under the title —
               mirrors the "— feeling X / 📍 at Y" combo on PostCard.jsx. */}
           {(video.feeling || video.location_name) && (
             <div
@@ -2270,9 +2231,9 @@ const Video = ({ sideNavbar }) => {
                   {uploadedAt ? timeAgo(uploadedAt) : ""}
                 </div>
               </div>
-              {/* A <button>, matching PostCard.jsx / Reels.jsx, disabled
-                  while a request is in flight. Shows three states:
-                  Connect / Requested / ✓ Connected. */}
+              {/* CHANGED: now a <button>, matching PostCard.jsx / Reels.jsx,
+                  disabled while a request is in flight. Shows three
+                  states: Connect / Requested / ✓ Connected. */}
               {loggedInUser !== channelUsername &&
                 connectionStatus !== "accepted" && (
                   <button
@@ -2287,9 +2248,10 @@ const Video = ({ sideNavbar }) => {
             </div>
           </div>
 
-          {/* Attached song — synced to the video's own play/pause/mute
-              state (see the sync effect above), so this card only
-              reflects status; it has no independent play button. */}
+          {/* NEW: attached song — synced to the video's own play/pause/
+              mute state (see the sync effect above), so this card only
+              reflects status; it no longer has its own independent play
+              button here. */}
           {video.song && (
             <SongAttachmentCard song={video.song} synced isPlaying={songPlaying} />
           )}
@@ -2532,9 +2494,9 @@ const Video = ({ sideNavbar }) => {
             style={{ textDecoration: "none", color: "inherit" }}
             onClick={scrollToTopDeferred}
           >
-            {/* The thumbnail is wrapped in PreviewThumb so hovering it
-                (after a short delay) plays the clip over the thumbnail,
-                same as the Home feed cards. PreviewThumb puts
+            {/* CHANGED: the thumbnail is now wrapped in PreviewThumb so
+                hovering it (after a short delay) plays the clip over the
+                thumbnail, same as the Home feed cards. PreviewThumb puts
                 `className` on its own wrapper div, so the existing
                 .video_suggestion_thumbnail sizing/rounding still applies. */}
             <PreviewThumb
@@ -2574,7 +2536,7 @@ const Video = ({ sideNavbar }) => {
         />
       )}
 
-      {/* Reporting an individual comment — reuses the same generic
+      {/* NEW: reporting an individual comment — reuses the same generic
           ReportModal used for the video itself, just pointed at
           contentType "comment" instead. */}
       {reportCommentTarget && (
@@ -2587,7 +2549,7 @@ const Video = ({ sideNavbar }) => {
         />
       )}
 
-      {/* "Interested" / "Not interested" confirmation + Undo. */}
+      {/* NEW (feedback): "Interested" / "Not interested" confirmation + Undo. */}
       <FeedbackToast fb={fb} />
     </div>
   );

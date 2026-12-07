@@ -1269,3 +1269,23 @@
 .video_player_wrapper.is-fullscreen .video_frame_actions {
   order: 0;
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+   HIDE THE BROWSER'S OWN FULLSCREEN BUTTON AND ⋮ MENU
+   APPEND this block to the very bottom of video.css.
+
+   The <video> keeps its native play / seek / volume controls, but the
+   browser's fullscreen button and its own ⋮ (overflow) menu are hidden,
+   so only OUR buttons under the video remain:
+     • Fullscreen  → our fullscreen button (keeps Prev / Next / Like
+                     visible inside fullscreen)
+     • Picture in picture → our ⋮ menu
+
+   Works in Chrome and Edge. Safari and Firefox ignore these rules and
+   keep their own controls.
+   ══════════════════════════════════════════════════════════════════════ */
+
+.video_youtube_video::-webkit-media-controls-fullscreen-button,
+.video_youtube_video::-webkit-media-controls-overflow-button {
+  display: none !important;
+}

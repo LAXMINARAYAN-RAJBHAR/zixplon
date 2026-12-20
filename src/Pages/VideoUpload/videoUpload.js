@@ -133,7 +133,7 @@ const decodeCurrentFrame = async (video) => {
     ]);
   } catch (_) { /* autoplay refused - grab whatever is there */ }
   await waitForFrame(video);
-  try { video.pause(); } catch (_) { }
+  try { video.pause(); } catch (_) {}
 };
 
 // Resolves { blob, portrait } for the best frame found, or null if nothing
@@ -167,9 +167,9 @@ const captureBestThumbnail = (file) =>
       if (finished) return;
       finished = true;
       clearTimeout(hardTimer);
-      try { video.pause(); } catch (_) { }
+      try { video.pause(); } catch (_) {}
       video.removeAttribute("src");
-      try { video.load(); } catch (_) { }
+      try { video.load(); } catch (_) {}
       URL.revokeObjectURL(url);
       if (video.parentNode) video.parentNode.removeChild(video);
       // A frame scoring this low is effectively black/blank - treat it as a
@@ -200,8 +200,8 @@ const captureBestThumbnail = (file) =>
         const times =
           isFinite(dur) && dur > 0
             ? [dur * 0.1, dur * 0.25, dur * 0.5, dur * 0.75]
-              .map((t) => Math.min(Math.max(t, 0.1), Math.max(dur - 0.1, 0.1)))
-              .filter((t, i, arr) => arr.indexOf(t) === i)
+                .map((t) => Math.min(Math.max(t, 0.1), Math.max(dur - 0.1, 0.1)))
+                .filter((t, i, arr) => arr.indexOf(t) === i)
             : [0.1, 1];
 
         for (const t of times) {
@@ -294,33 +294,33 @@ const generatePlaceholderThumbnail = async (title, portrait) => {
 
 const resolveFeature = (state) => {
   if (!state) return { mode: null, data: null };
-  if (state.remixData) return { mode: "remix", data: state.remixData };
-  if (state.soundData) return { mode: "sound", data: state.soundData };
-  if (state.collabData) return { mode: "collab", data: state.collabData };
+  if (state.remixData)       return { mode: "remix",       data: state.remixData };
+  if (state.soundData)       return { mode: "sound",       data: state.soundData };
+  if (state.collabData)      return { mode: "collab",      data: state.collabData };
   if (state.greenScreenData) return { mode: "greenscreen", data: state.greenScreenData };
-  if (state.cutData) return { mode: "cut", data: state.cutData };
+  if (state.cutData)         return { mode: "cut",         data: state.cutData };
   return { mode: null, data: null };
 };
 
 const featureDefaults = (mode, data) => {
   switch (mode) {
-    case "remix": return { title: `Remix of "${data.remixed_from_title}"`, description: `🎬 Remixed from @${data.remixed_from_username}` };
-    case "sound": return { title: `Using sound from "${data.sound_from_title}"`, description: `🎵 Sound by @${data.sound_from_username}` };
-    case "collab": return { title: `Collab with @${data.collab_with_username}`, description: `🤝 Collab response to "${data.collab_with_title}"` };
-    case "greenscreen": return { title: `Green Screen — "${data.bg_reel_title}"`, description: `💚 Using background from @${data.bg_reel_username}` };
-    case "cut": return { title: `Cut from "${data.cut_from_title}"`, description: `✂️ Cut by @${data.cut_from_username}` };
-    default: return { title: "", description: "" };
+    case "remix":       return { title: `Remix of "${data.remixed_from_title}"`,        description: `🎬 Remixed from @${data.remixed_from_username}` };
+    case "sound":       return { title: `Using sound from "${data.sound_from_title}"`,  description: `🎵 Sound by @${data.sound_from_username}` };
+    case "collab":      return { title: `Collab with @${data.collab_with_username}`,    description: `🤝 Collab response to "${data.collab_with_title}"` };
+    case "greenscreen": return { title: `Green Screen — "${data.bg_reel_title}"`,       description: `💚 Using background from @${data.bg_reel_username}` };
+    case "cut":         return { title: `Cut from "${data.cut_from_title}"`,            description: `✂️ Cut by @${data.cut_from_username}` };
+    default:            return { title: "", description: "" };
   }
 };
 
 const featureBanner = (mode, data) => {
   switch (mode) {
-    case "remix": return { emoji: "🎬", label: "Remixing", title: `"${data.remixed_from_title}"`, by: `@${data.remixed_from_username}`, thumb: data.remixed_from_thumbnail, color: "#a855f7", hint: "Upload your own video response. Your remix will credit the original creator." };
-    case "sound": return { emoji: "🎵", label: "Using Sound From", title: `"${data.sound_from_title}"`, by: `@${data.sound_from_username}`, thumb: data.sound_from_thumbnail, color: "#f97316", hint: "Upload your video. The original sound will be credited automatically." };
-    case "collab": return { emoji: "🤝", label: "Collabing With", title: `"${data.collab_with_title}"`, by: `@${data.collab_with_username}`, thumb: data.collab_with_thumbnail, color: "#06b6d4", hint: "Upload your side of the collab. Both creators will be credited." };
-    case "greenscreen": return { emoji: "💚", label: "Green Screen BG", title: `"${data.bg_reel_title}"`, by: `@${data.bg_reel_username}`, thumb: data.bg_reel_thumbnail, color: "#22c55e", hint: "Upload your video recorded against the green screen background." };
-    case "cut": return { emoji: "✂️", label: "Cutting From", title: `"${data.cut_from_title}"`, by: `@${data.cut_from_username}`, thumb: data.cut_from_thumbnail, color: "#f43f5e", hint: "Upload your edited cut. Original creator will be credited." };
-    default: return null;
+    case "remix":       return { emoji: "🎬", label: "Remixing",        title: `"${data.remixed_from_title}"`, by: `@${data.remixed_from_username}`, thumb: data.remixed_from_thumbnail, color: "#a855f7", hint: "Upload your own video response. Your remix will credit the original creator." };
+    case "sound":       return { emoji: "🎵", label: "Using Sound From", title: `"${data.sound_from_title}"`,  by: `@${data.sound_from_username}`,    thumb: data.sound_from_thumbnail,    color: "#f97316", hint: "Upload your video. The original sound will be credited automatically." };
+    case "collab":      return { emoji: "🤝", label: "Collabing With",   title: `"${data.collab_with_title}"`, by: `@${data.collab_with_username}`,   thumb: data.collab_with_thumbnail,   color: "#06b6d4", hint: "Upload your side of the collab. Both creators will be credited." };
+    case "greenscreen": return { emoji: "💚", label: "Green Screen BG",  title: `"${data.bg_reel_title}"`,     by: `@${data.bg_reel_username}`,       thumb: data.bg_reel_thumbnail,       color: "#22c55e", hint: "Upload your video recorded against the green screen background." };
+    case "cut":         return { emoji: "✂️", label: "Cutting From",     title: `"${data.cut_from_title}"`,    by: `@${data.cut_from_username}`,      thumb: data.cut_from_thumbnail,      color: "#f43f5e", hint: "Upload your edited cut. Original creator will be credited." };
+    default:            return null;
   }
 };
 
@@ -330,38 +330,38 @@ const VideoUpload = () => {
 
   const { mode: featureMode, data: featureData } = resolveFeature(location.state);
   const isFeatureMode = !!featureMode;
-  const banner = featureBanner(featureMode, featureData);
-  const defaults = featureDefaults(featureMode, featureData);
-  const remixData = featureMode === "remix" ? featureData : null;
+  const banner        = featureBanner(featureMode, featureData);
+  const defaults      = featureDefaults(featureMode, featureData);
+  const remixData     = featureMode === "remix" ? featureData : null;
 
   useEffect(() => {
     const user = localStorage.getItem("username");
     if (!user) navigate("/signup");
   }, []);
 
-  const [uploadMode, setUploadMode] = useState(isFeatureMode ? "reel" : "video");
+  const [uploadMode,      setUploadMode]      = useState(isFeatureMode ? "reel" : "video");
   const [showRecordModal, setShowRecordModal] = useState(false);
   const currentUser = localStorage.getItem("username") || "";
 
   const [inputField, setInputField] = useState({
     ...INITIAL_FIELDS,
-    title: defaults.title,
+    title:       defaults.title,
     description: defaults.description,
   });
 
-  const [loader, setLoader] = useState(false);
-  const [thumbLoader, setThumbLoader] = useState(false);
-  const [videoUploaded, setVideoUploaded] = useState(false);
-  const [imageUploaded, setImageUploaded] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [loader,          setLoader]          = useState(false);
+  const [thumbLoader,     setThumbLoader]     = useState(false);
+  const [videoUploaded,   setVideoUploaded]   = useState(false);
+  const [imageUploaded,   setImageUploaded]   = useState(false);
+  const [submitted,       setSubmitted]       = useState(false);
+  const [error,           setError]           = useState("");
+  const [saving,          setSaving]          = useState(false);
   // "auto" (captured from the video) | "generated" (cover drawn by us)
   // | "manual" (picked by the user) | ""
-  const [thumbSource, setThumbSource] = useState("");
-  const [uploadProgress, setUploadProgress] = useState(0);
-  const [uploadSpeed, setUploadSpeed] = useState(0);
-  const [timeRemaining, setTimeRemaining] = useState("");
+  const [thumbSource,     setThumbSource]     = useState("");
+  const [uploadProgress,  setUploadProgress]  = useState(0);
+  const [uploadSpeed,     setUploadSpeed]     = useState(0);
+  const [timeRemaining,   setTimeRemaining]   = useState("");
   // ── Local, client-side preview of the picked video file. This is
   // independent of server-side thumbnail capture/upload, so the user
   // always gets a visual "your video is in" confirmation the moment
@@ -390,16 +390,16 @@ const VideoUpload = () => {
   // per video/reel and applied on playback in Video.jsx / Reels.jsx.
   const [originalAudioVolume, setOriginalAudioVolume] = useState(1);
 
-  const uploadStartTime = useRef(null);
+  const uploadStartTime  = useRef(null);
   const uploadedBytesRef = useRef(0);
-  const durationRef = useRef("00:00");
-  const wakeLockRef = useRef(null);
-  const localPreviewRef = useRef(""); // mirrors localPreviewUrl for safe cleanup
+  const durationRef      = useRef("00:00");
+  const wakeLockRef      = useRef(null);
+  const localPreviewRef  = useRef(""); // mirrors localPreviewUrl for safe cleanup
   // NEW: the picked video file (kept so handleSubmit can still produce a
   // thumbnail if the one made during upload is somehow missing) and its
   // orientation (used to size reel thumbnails portrait instead of 16:9).
-  const fileRef = useRef(null);
-  const portraitRef = useRef(null);
+  const fileRef          = useRef(null);
+  const portraitRef      = useRef(null);
 
   const requestWakeLock = async () => {
     try {
@@ -449,11 +449,11 @@ const VideoUpload = () => {
     setFeeling("");
     setShowFeelings(false);
     setOriginalAudioVolume(1);
-    uploadStartTime.current = null;
+    uploadStartTime.current  = null;
     uploadedBytesRef.current = 0;
-    durationRef.current = "00:00";
-    fileRef.current = null;
-    portraitRef.current = null;
+    durationRef.current      = "00:00";
+    fileRef.current          = null;
+    portraitRef.current      = null;
     clearLocalPreview();
   };
 
@@ -461,16 +461,16 @@ const VideoUpload = () => {
 
   const updateSpeedAndETA = (loadedBytes, totalBytes) => {
     if (!uploadStartTime.current) return;
-    const elapsed = (Date.now() - uploadStartTime.current) / 1000;
+    const elapsed    = (Date.now() - uploadStartTime.current) / 1000;
     if (elapsed < 1) return;
-    const speedBps = loadedBytes / elapsed;
-    const speedMBps = speedBps / (1024 * 1024);
-    const remaining = totalBytes - loadedBytes;
+    const speedBps   = loadedBytes / elapsed;
+    const speedMBps  = speedBps / (1024 * 1024);
+    const remaining  = totalBytes - loadedBytes;
     const remainSecs = remaining / speedBps;
     setUploadSpeed(speedMBps.toFixed(1));
-    if (remainSecs > 3600) setTimeRemaining(`~${Math.ceil(remainSecs / 3600)}h remaining`);
+    if (remainSecs > 3600)    setTimeRemaining(`~${Math.ceil(remainSecs / 3600)}h remaining`);
     else if (remainSecs > 60) setTimeRemaining(`~${Math.ceil(remainSecs / 60)} min remaining`);
-    else setTimeRemaining(`~${Math.ceil(remainSecs)} sec remaining`);
+    else                       setTimeRemaining(`~${Math.ceil(remainSecs)} sec remaining`);
   };
 
   // CHANGED: also records the video's orientation, and always resolves
@@ -490,12 +490,12 @@ const VideoUpload = () => {
       URL.revokeObjectURL(objectUrl);
       portraitRef.current = videoEl.videoHeight > videoEl.videoWidth;
       const totalSec = Math.floor(videoEl.duration) || 0;
-      const hrs = Math.floor(totalSec / 3600);
+      const hrs  = Math.floor(totalSec / 3600);
       const mins = Math.floor((totalSec % 3600) / 60);
       const secs = totalSec % 60;
       durationRef.current = hrs > 0
-        ? `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`
-        : `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+        ? `${String(hrs).padStart(2,"0")}:${String(mins).padStart(2,"0")}:${String(secs).padStart(2,"0")}`
+        : `${String(mins).padStart(2,"0")}:${String(secs).padStart(2,"0")}`;
       resolve(durationRef.current);
     };
     videoEl.onerror = () => {
@@ -519,7 +519,7 @@ const VideoUpload = () => {
     // thumbnail becomes the og:image for shared video/reel links, and
     // WhatsApp's link-preview crawler does not render webp images.
     const transformedUrl = buildTransformUrl(url, {
-      width: portrait ? 360 : 640,
+      width:  portrait ? 360 : 640,
       height: portrait ? 640 : 360,
       fit: "cover",
       format: "jpeg",
@@ -561,7 +561,7 @@ const VideoUpload = () => {
 
   const uploadVideo = async (e) => {
     setLoader(true); setError(""); setUploadProgress(0); setUploadSpeed(0); setTimeRemaining("");
-    uploadStartTime.current = Date.now();
+    uploadStartTime.current  = Date.now();
     uploadedBytesRef.current = 0;
     await requestWakeLock();
     const files = e.target.files;
@@ -626,7 +626,7 @@ const VideoUpload = () => {
       // format: "jpeg" — same reasoning as uploadThumbnail() above, this
       // also ends up as the shared-link og:image.
       const transformedUrl = buildTransformUrl(url, {
-        width: portrait ? 360 : 640,
+        width:  portrait ? 360 : 640,
         height: portrait ? 640 : 360,
         fit: "cover",
         format: "jpeg",
@@ -656,41 +656,41 @@ const VideoUpload = () => {
     const remixerUsername = localStorage.getItem("username");
     await supabase.from("notifications").insert({
       recipient_username: remixData.remixed_from_username,
-      sender_username: remixerUsername,
-      type: "upload",
-      message: `@${remixerUsername} remixed your reel "${remixData.remixed_from_title}" with "${title}" 🎬`,
-      is_read: false,
-      content_id: contentId,
-      content_type: "reel",
+      sender_username:    remixerUsername,
+      type:               "upload",
+      message:            `@${remixerUsername} remixed your reel "${remixData.remixed_from_title}" with "${title}" 🎬`,
+      is_read:            false,
+      content_id:         contentId,
+      content_type:       "reel",
     });
   };
 
   const notifyFeatureCreator = async (title, contentId) => {
     const senderUsername = localStorage.getItem("username");
     const notifMap = {
-      sound: { to: featureData?.sound_from_username, msg: `@${senderUsername} used your sound in "${title}" 🎵` },
-      collab: { to: featureData?.collab_with_username, msg: `@${senderUsername} posted a collab response to "${featureData?.collab_with_title}": "${title}" 🤝` },
-      greenscreen: { to: featureData?.bg_reel_username, msg: `@${senderUsername} used your reel as a green screen background in "${title}" 💚` },
-      cut: { to: featureData?.cut_from_username, msg: `@${senderUsername} cut your reel into "${title}" ✂️` },
+      sound:       { to: featureData?.sound_from_username,  msg: `@${senderUsername} used your sound in "${title}" 🎵` },
+      collab:      { to: featureData?.collab_with_username, msg: `@${senderUsername} posted a collab response to "${featureData?.collab_with_title}": "${title}" 🤝` },
+      greenscreen: { to: featureData?.bg_reel_username,     msg: `@${senderUsername} used your reel as a green screen background in "${title}" 💚` },
+      cut:         { to: featureData?.cut_from_username,    msg: `@${senderUsername} cut your reel into "${title}" ✂️` },
     };
     const notif = notifMap[featureMode];
     if (!notif || !notif.to || notif.to === senderUsername) return;
     await supabase.from("notifications").insert({
       recipient_username: notif.to,
-      sender_username: senderUsername,
-      type: "upload",
-      message: notif.msg,
-      is_read: false,
-      content_id: contentId,
-      content_type: "reel",
+      sender_username:    senderUsername,
+      type:               "upload",
+      message:            notif.msg,
+      is_read:            false,
+      content_id:         contentId,
+      content_type:       "reel",
     });
   };
 
   // ── handleSubmit — with moderation check INSIDE the function ──────────────
   const handleSubmit = async () => {
-    if (!inputField.title) return setError("Please enter a title.");
+    if (!inputField.title)       return setError("Please enter a title.");
     if (!inputField.description) return setError("Please enter a description.");
-    if (!inputField.videoLink) return setError("Please upload a video first.");
+    if (!inputField.videoLink)   return setError("Please upload a video first.");
     if (uploadMode === "video" && !isFeatureMode && !inputField.videoType)
       return setError("Please enter a category.");
 
@@ -738,22 +738,22 @@ const VideoUpload = () => {
 
       if (uploadMode === "video" && !isFeatureMode) {
         const videoPayload = {
-          title: inputField.title,
-          description: inputField.description,
-          video_url: inputField.videoLink,
+          title:         inputField.title,
+          description:   inputField.description,
+          video_url:     inputField.videoLink,
           thumbnail_url: thumbnailUrl,
-          category: inputField.videoType,
-          channel: localStorage.getItem("username") || "Anonymous",
-          username: uploaderUsername,
-          duration: durationRef.current,
+          category:      inputField.videoType,
+          channel:       localStorage.getItem("username") || "Anonymous",
+          username:      uploaderUsername,
+          duration:      durationRef.current,
           // NEW — requires:
           //   alter table videos add column song jsonb;
           //   alter table videos add column location_name text;
           //   alter table videos add column feeling text;
           //   alter table videos add column original_audio_volume numeric default 1;
-          song: song || null,
+          song:          song || null,
           location_name: locationName || null,
-          feeling: feeling || null,
+          feeling:       feeling || null,
           // Only meaningful with a song attached — otherwise stored as
           // the neutral default (full volume, unchanged playback).
           original_audio_volume: song ? originalAudioVolume : 1,
@@ -766,28 +766,28 @@ const VideoUpload = () => {
         if (videoError) throw new Error(videoError.message);
       } else {
         const reelPayload = {
-          title: inputField.title,
+          title:       inputField.title,
           description: inputField.description,
-          video_url: inputField.videoLink,
-          thumbnail: thumbnailUrl,
+          video_url:   inputField.videoLink,
+          thumbnail:   thumbnailUrl,
           uploaded_by: localStorage.getItem("username") || "Anonymous",
-          username: uploaderUsername.toLowerCase().replace(/\s+/g, ""),
-          duration: durationRef.current,
-          likes: 0,
-          comments: 0,
+          username:    uploaderUsername.toLowerCase().replace(/\s+/g, ""),
+          duration:    durationRef.current,
+          likes:       0,
+          comments:    0,
           // NEW — requires:
           //   alter table reels add column song jsonb;
           //   alter table reels add column location_name text;
           //   alter table reels add column feeling text;
           //   alter table reels add column original_audio_volume numeric default 1;
-          song: song || null,
+          song:          song || null,
           location_name: locationName || null,
-          feeling: feeling || null,
+          feeling:       feeling || null,
           original_audio_volume: song ? originalAudioVolume : 1,
         };
 
         if (featureMode === "remix" && featureData) {
-          reelPayload.remixed_from_id = featureData.remixed_from_id;
+          reelPayload.remixed_from_id       = featureData.remixed_from_id;
           reelPayload.remixed_from_username = featureData.remixed_from_username;
         }
 
@@ -801,7 +801,7 @@ const VideoUpload = () => {
         // Followers are notified by the database trigger on insert; these
         // two only notify the ORIGINAL creator for remix / feature reels.
         if (featureMode === "remix") await notifyRemixedCreator(inputField.title, newReel.id);
-        else if (featureMode) await notifyFeatureCreator(inputField.title, newReel.id);
+        else if (featureMode)        await notifyFeatureCreator(inputField.title, newReel.id);
       }
 
       setSaving(false);
@@ -847,7 +847,8 @@ const VideoUpload = () => {
           )}
           <video src={inputField.videoLink} poster={inputField.thumbnail || undefined} controls className="upload_success_preview" />
           <h3>{inputField.title}</h3>
-          <p className="upload_success_meta">
+          {/* whiteSpace: "pre-line" keeps the line breaks typed in the description */}
+          <p className="upload_success_meta" style={{ whiteSpace: "pre-line" }}>
             {uploadMode === "video" && !isFeatureMode ? `${inputField.videoType} • ` : ""}
             {inputField.description}
           </p>
@@ -899,9 +900,9 @@ const VideoUpload = () => {
         {!isFeatureMode && (
           <div className="upload_mode_toggle">
             <div className={`upload_mode_btn ${uploadMode === "video" ? "active" : ""}`} onClick={() => switchMode("video")}>🎬 Video</div>
-            <div className={`upload_mode_btn ${uploadMode === "reel" ? "active" : ""}`} onClick={() => switchMode("reel")}>📱 Shorts</div>
-            <div className="upload_mode_btn" onClick={() => setShowRecordModal(true)} style={{ position: "relative", cursor: "pointer" }}>
-              <span style={{ position: "absolute", top: "-4px", right: "-4px", width: "8px", height: "8px", borderRadius: "50%", background: "#ff0000", animation: "recordPulse 1.2s infinite" }} />
+            <div className={`upload_mode_btn ${uploadMode === "reel"  ? "active" : ""}`} onClick={() => switchMode("reel")}>📱 Shorts</div>
+            <div className="upload_mode_btn" onClick={() => setShowRecordModal(true)} style={{ position:"relative", cursor:"pointer" }}>
+              <span style={{ position:"absolute", top:"-4px", right:"-4px", width:"8px", height:"8px", borderRadius:"50%", background:"#ff0000", animation:"recordPulse 1.2s infinite" }} />
               🔴 Record / Live
             </div>
           </div>
@@ -929,6 +930,10 @@ const VideoUpload = () => {
             placeholder={isFeatureMode ? `${banner?.emoji} Title` : uploadMode === "reel" ? "Reel Title" : "Title of Video"}
             className="uploadFormInputs"
           />
+          {/* CHANGED: was a single-line <input type="text">, which turns every
+              pasted line break into a space before the text is saved. A
+              <textarea> keeps line breaks / blank lines, so the description
+              shows up with its paragraphs on the video and reel pages. */}
           <textarea
             value={inputField.description}
             onChange={(e) => handleOnChangeInput(e, "description")}
@@ -1129,7 +1134,7 @@ const VideoUpload = () => {
             <span className="upload_file_label">
               {isFeatureMode ? `${banner?.emoji} Your Video` : uploadMode === "reel" ? "Reel Video" : "Video"}
             </span>
-            <input type="file" accept="video/mp4,video/webm,video/*" onChange={uploadVideo} style={{ display: "none" }} id="videoInput" />
+            <input type="file" accept="video/mp4,video/webm,video/*" onChange={uploadVideo} style={{ display:"none" }} id="videoInput" />
             <span className="upload_file_btn" onClick={() => document.getElementById("videoInput").click()}>
               {videoUploaded ? "✅ Change Video" : "🎬 Choose Video"}
             </span>
@@ -1138,13 +1143,13 @@ const VideoUpload = () => {
           <div className="upload_file_row">
             <span className="upload_file_label">
               Thumbnail
-              <span style={{ color: "#888", fontSize: "0.75rem", marginLeft: "6px" }}>(created automatically — optional)</span>
+              <span style={{ color:"#888", fontSize:"0.75rem", marginLeft:"6px" }}>(created automatically — optional)</span>
             </span>
-            <input type="file" accept="image/*" onChange={uploadManualThumbnail} style={{ display: "none" }} id="thumbnailInput" />
+            <input type="file" accept="image/*" onChange={uploadManualThumbnail} style={{ display:"none" }} id="thumbnailInput" />
             <span className="upload_file_btn" onClick={() => document.getElementById("thumbnailInput").click()}>
               {imageUploaded ? "✅ Change Thumbnail" : "📷 Choose Image"}
             </span>
-            {thumbLoader && <CircularProgress size={20} sx={{ color: "orange", ml: 1 }} />}
+            {thumbLoader && <CircularProgress size={20} sx={{ color:"orange", ml:1 }} />}
           </div>
 
           {(hasServerThumb || localPreviewUrl) && (
@@ -1160,7 +1165,7 @@ const VideoUpload = () => {
                   preload="metadata"
                 />
               )}
-              <span style={{ color: "#888", fontSize: "0.78rem", marginTop: "4px" }}>
+              <span style={{ color:"#888", fontSize:"0.78rem", marginTop:"4px" }}>
                 {thumbSource === "manual"
                   ? "✏️ Custom thumbnail"
                   : thumbSource === "generated"
@@ -1175,19 +1180,19 @@ const VideoUpload = () => {
           )}
 
           {loader && (
-            <Box sx={{ display: "flex", flexDirection: "column", gap: "8px", width: "100%" }}>
-              <Box sx={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                <CircularProgress size={28} sx={{ color: "orange" }} />
-                <span style={{ color: "#aaa", fontSize: "0.9rem" }}>☁️ Uploading to ZIXPLON...</span>
+            <Box sx={{ display:"flex", flexDirection:"column", gap:"8px", width:"100%" }}>
+              <Box sx={{ display:"flex", alignItems:"center", gap:"12px" }}>
+                <CircularProgress size={28} sx={{ color:"orange" }} />
+                <span style={{ color:"#aaa", fontSize:"0.9rem" }}>☁️ Uploading to ZIXPLON...</span>
               </Box>
-              <div style={{ width: "100%", background: "#333", borderRadius: "8px", height: "8px" }}>
-                <div style={{ width: `${uploadProgress}%`, background: "orange", height: "100%", borderRadius: "8px", transition: "width 0.3s" }} />
+              <div style={{ width:"100%", background:"#333", borderRadius:"8px", height:"8px" }}>
+                <div style={{ width:`${uploadProgress}%`, background:"orange", height:"100%", borderRadius:"8px", transition:"width 0.3s" }} />
               </div>
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ color: "#666", fontSize: "0.8rem" }}>
+              <Box sx={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+                <span style={{ color:"#666", fontSize:"0.8rem" }}>
                   {uploadProgress}% complete{uploadSpeed > 0 ? ` • ${uploadSpeed} MB/s` : ""}
                 </span>
-                {timeRemaining && <span style={{ color: "orange", fontSize: "0.8rem", fontWeight: 500 }}>⏱ {timeRemaining}</span>}
+                {timeRemaining && <span style={{ color:"orange", fontSize:"0.8rem", fontWeight:500 }}>⏱ {timeRemaining}</span>}
               </Box>
             </Box>
           )}

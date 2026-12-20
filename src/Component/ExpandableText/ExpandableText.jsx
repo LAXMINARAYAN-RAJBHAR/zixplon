@@ -15,6 +15,11 @@ import { linkifyText, closeDanglingBold } from "../../utils/linkify";
  * span, leaving one unmatched "**" that would otherwise render as two
  * literal asterisks instead of finishing the bold run cleanly.
  *
+ * LINE BREAKS: the wrapper span uses `white-space: pre-wrap`, so line
+ * breaks and blank lines saved with the text (e.g. a multi-line video /
+ * reel description) are shown as typed instead of being collapsed into
+ * one long line. Long words / URLs still wrap (overflow-wrap).
+ *
  * NEW props (both optional, default to the old behaviour):
  *  - collapseSignal: when this flips to true the text collapses again
  *    (Reels passes !isActive so a reel is collapsed when it scrolls away).
@@ -23,6 +28,14 @@ import { linkifyText, closeDanglingBold } from "../../utils/linkify";
  *    long caption can't overflow the reel. Off by default so PostCard
  *    and Video are unaffected.
  */
+
+// Keeps line breaks / blank lines from the saved text and still wraps
+// long lines and long unbroken strings.
+const PRESERVE_LINE_BREAKS = {
+  whiteSpace: "pre-wrap",
+  overflowWrap: "anywhere",
+};
+
 const ExpandableText = ({
   text,
   maxChars = 180,
@@ -57,7 +70,11 @@ const ExpandableText = ({
   const useScrollBlock = scrollWhenExpanded && expanded;
 
   return (
-    <span className={className} data-expanded={expanded ? "true" : "false"}>
+    <span
+      className={className}
+      data-expanded={expanded ? "true" : "false"}
+      style={PRESERVE_LINE_BREAKS}
+    >
       {useScrollBlock ? (
         <span className="expandable-text-body">{linked}</span>
       ) : (

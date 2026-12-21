@@ -13,6 +13,12 @@
  *   R2_SECRET_ACCESS_KEY
  *   R2_BUCKET_NAME
  *   R2_PUBLIC_HOST   e.g. media.zixplon.in
+ *
+ * Login check (so only signed-in ZIXPLON users get upload URLs):
+ *   SUPABASE_URL          your Supabase project URL
+ *   SUPABASE_ANON_KEY     your Supabase anon (public) key
+ *   REQUIRE_UPLOAD_AUTH   "true" = reject requests without a valid login (401)
+ *                         anything else = only log a warning (safe while rolling out)
  */
 
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
@@ -44,17 +50,58 @@ const KNOWN_EXTENSIONS = new Set([
   "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "zip", "rar", "csv",
 ]);
 
+// ── login check ──────────────────────────────────────────────────────────
+const SUPABASE_URL =
+  process.env.SUPABASE_URL ||
+  process.env.REACT_APP_SUPABASE_URL ||
+  process.env.VITE_SUPABASE_URL ||
+  process.env.NEXT_PUBLIC_SUPABASE_URL;
+
+const SUPABASE_ANON_KEY =
+  process.env.SUPABASE_ANON_KEY ||
+  process.env.REACT_APP_SUPABASE_ANON_KEY ||
+  process.env.VITE_SUPABASE_ANON_KEY ||
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+const REQUIRE_AUTH = process.env.REQUIRE_UPLOAD_AUTH === "true";
+
+// Returns the signed-in Supabase user, or null if the request has no valid login.
+async function getAuthedUser(req) {
+  const header = req.headers.authorization || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+  if (!token || !SUPABASE_URL || !SUPABASE_ANON_KEY) return null;
+
+  try {
+    const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      headers: { Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY },
+    });
+    if (!r.ok) return null;
+    const user = await r.json();
+    return user && user.id ? user : null;
+  } catch {
+    return null;
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  // TODO: verify the caller is an authenticated ZIXPLON user (e.g. a
-  // Supabase session/JWT in the Authorization header) before issuing a
-  // signed URL — right now anyone who finds this endpoint can get a
-  // valid R2 PUT URL. This got more urgent now that this endpoint also
-  // accepts arbitrary attachment types, not just video.
+  // Only signed-in users may get an upload URL.
+  if (REQUIRE_AUTH && (!SUPABASE_URL || !SUPABASE_ANON_KEY)) {
+    console.error("[upload-url] REQUIRE_UPLOAD_AUTH is on but SUPABASE_URL / SUPABASE_ANON_KEY are missing");
+    return res.status(500).json({ error: "Upload service is not configured" });
+  }
+
+  const user = await getAuthedUser(req);
+  if (!user) {
+    if (REQUIRE_AUTH) {
+      return res.status(401).json({ error: "Please log in to upload files." });
+    }
+    console.warn("[upload-url] request without a valid login (allowed for now; set REQUIRE_UPLOAD_AUTH=true to block)");
+  }
 
   const { contentType, fileSize, fileName } = req.body || {};
 

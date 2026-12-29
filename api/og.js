@@ -506,10 +506,16 @@ export default async function handler(req) {
     const image = picked
       ? card === "summary" ? ogImage(picked, 600, 600) : ogImage(picked)
       : FALLBACK_OG_IMAGE;
-    // UPDATED: only declare dimensions when Cloudinary actually produced them.
-    const imageSize = !isCloudinary(picked)
-      ? null
-      : card === "summary" ? { w: 600, h: 600 } : { w: 1200, h: 630 };
+    // UPDATED: declare dimensions for Cloudinary and media.zixplon.in images.
+    let imageSize = null;
+    if (isCloudinary(picked)) {
+      imageSize = card === "summary" ? { w: 600, h: 600 } : { w: 1200, h: 630 };
+    } else if (picked?.startsWith("https://media.zixplon.in/")) {
+      const p = new URL(picked).searchParams;
+      const w = Number(p.get("w"));
+      const h = Number(p.get("h"));
+      if (w && h && p.get("format") === "jpeg") imageSize = { w, h };
+    }
 
     if (debug) {
       return debugJson({

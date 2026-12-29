@@ -26,7 +26,7 @@ export const formatTimeAgo = (dateString) => {
 };
 
 export const buildShareUrl = (contentType, contentId) =>
-  `https://zixplon.in/api/og?type=${contentType}&id=${contentId}`;
+  `https://zixplon.in/s/${contentType}/${encodeURIComponent(contentId)}`;
 
 export const shareContent = ({ contentType, contentId, title, text }) => {
   const url = buildShareUrl(contentType, contentId);

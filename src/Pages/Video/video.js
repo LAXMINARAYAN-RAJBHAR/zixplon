@@ -1028,22 +1028,30 @@ const Video = ({ sideNavbar }) => {
   // something like ?id=aB3xY9kLm2 instead of ?id=76. Falls back to the
   // numeric id if short_id isn't available for some reason (e.g. a row
   // created before the short_id migration ran), so this never breaks.
-  const handleShare = () => {
+  const handleShare = async () => {
     const shareId = video?.short_id || id;
-    const ogUrl = `https://zixplon.in/s/video/${encodeURIComponent(shareId)}`;
+    const url = `https://zixplon.in/s/video/${encodeURIComponent(shareId)}`;
+
     if (navigator.share) {
-      navigator
-        .share({
+      try {
+        await navigator.share({
           title: video?.title || "Watch on Zixplon",
           text: `Watch "${video?.title}" on Zixplon`,
-          url: ogUrl,
-        })
-        .catch(() => navigator.clipboard.writeText(ogUrl).catch(() => { }));
-    } else {
-      navigator.clipboard.writeText(ogUrl).catch(() => { });
+          url,
+        });
+        return;
+      } catch (err) {
+        if (err.name === "AbortError") return; // user closed the menu
+      }
     }
-    setShareToast(true);
-    setTimeout(() => setShareToast(false), 2500);
+
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareToast(true);
+      setTimeout(() => setShareToast(false), 2500);
+    } catch (err) {
+      console.error("Copy failed:", err);
+    }
   };
 
   // Accepts an optional parentId — omitted (or null) for a fresh

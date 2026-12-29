@@ -130,6 +130,18 @@ const isCloudinary = (url) =>
 // UPDATED: no third-party proxy. Cloudinary images are resized by Cloudinary;
 // all other images are used as they are.
 function ogImage(url, w = 1200, h = 630) {
+  // Your own media server: ask for a smaller JPEG.
+  if (url.startsWith("https://media.zixplon.in/")) {
+    const u = new URL(url);
+    if (!u.searchParams.has("h")) {
+      u.searchParams.set("w", "800");
+      u.searchParams.set("h", "800");
+    }
+    u.searchParams.set("fit", "cover");
+    u.searchParams.set("format", "jpeg");
+    u.searchParams.set("q", "70");
+    return u.href;
+  }
   if (!isCloudinary(url)) return url;
   const fit = w === h ? "c_fill,g_auto" : "c_pad,b_rgb:111111";
   return url.replace("/upload/", `/upload/${fit},w_${w},h_${h},f_jpg,q_auto/`);
@@ -510,8 +522,8 @@ export default async function handler(req) {
     let imageSize = null;
     if (isCloudinary(picked)) {
       imageSize = card === "summary" ? { w: 600, h: 600 } : { w: 1200, h: 630 };
-    } else if (picked?.startsWith("https://media.zixplon.in/")) {
-      const p = new URL(picked).searchParams;
+    } else if (image.startsWith("https://media.zixplon.in/")) {
+      const p = new URL(image).searchParams;
       const w = Number(p.get("w"));
       const h = Number(p.get("h"));
       if (w && h && p.get("format") === "jpeg") imageSize = { w, h };

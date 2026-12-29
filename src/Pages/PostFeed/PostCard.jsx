@@ -1378,7 +1378,7 @@ const PostCard = ({
   // Kebab menu "Share" action for an individual comment — copies a link
   // back to this post with the comment's id tagged on.
   const handleShareComment = (comment) => {
-    const shareUrl = `https://zixplon.in/api/og?type=post&id=${post.id}&comment=${comment.id}`;
+    const shareUrl = `https://zixplon.in/s/post/${encodeURIComponent(post.id)}?comment=${comment.id}`;
     navigator.clipboard?.writeText(shareUrl).catch(() => { });
     setCommentMenuOpenId(null);
     setCommentShareToast(true);

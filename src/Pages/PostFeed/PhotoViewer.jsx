@@ -258,7 +258,7 @@ const PhotoBlock = ({
   };
 
   const handleCopyLink = () => {
-    const url = `https://zixplon.in/api/og?type=post&id=${postId}&photo=${index}`;
+    const url = `https://zixplon.in/s/post/${encodeURIComponent(postId)}?photo=${index}`;
     navigator.clipboard?.writeText(url).catch(() => { });
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);

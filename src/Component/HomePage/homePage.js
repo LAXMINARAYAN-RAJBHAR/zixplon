@@ -197,7 +197,7 @@ const makePlaceholderThumb = (seed) => {
 // content type is being shared.
 // ─────────────────────────────────────────────────────────────────────────────
 const buildShareUrl = (contentType, contentId) =>
-  `https://zixplon.in/api/og?type=${contentType}&id=${contentId}`;
+  `https://zixplon.in/s/${contentType}/${encodeURIComponent(contentId)}`;
 
 const shareContent = ({ contentType, contentId, title, text }) => {
   const url = buildShareUrl(contentType, contentId);

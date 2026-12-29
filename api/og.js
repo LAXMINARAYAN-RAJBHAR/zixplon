@@ -79,7 +79,7 @@ const PROFILE_PATH = "/user";
 const POSTS_TAB_URL = `${SITE}/?tab=posts`;
 
 // ---------------------------------------------------------------------------
-// NEW: per-type look & feel of the preview. Edit these to restyle a type.
+// Per-type look & feel of the preview. Edit these to restyle a type.
 //   siteName   -> og:site_name (the small grey line above/below the title)
 //   badge      -> emoji put in front of the title
 //   ogType     -> og:type
@@ -92,7 +92,7 @@ const PREVIEW_META = {
   profile: { siteName: "ZIXPLON",           badge: "",   ogType: "profile" },
 };
 
-// NEW: stories disappear after this many hours (set to 0 to never expire).
+// Stories disappear after this many hours (set to 0 to never expire).
 const STORY_TTL_HOURS = 24;
 
 // Where a shared story opens in the React app (StoryViewer is opened by
@@ -124,9 +124,15 @@ function firstImage(candidates) {
   return null;
 }
 
+const isCloudinary = (url) =>
+  !!url && url.includes("res.cloudinary.com") && url.includes("/upload/");
+
+// UPDATED: no third-party proxy. Cloudinary images are resized by Cloudinary;
+// all other images are used as they are.
 function ogImage(url, w = 1200, h = 630) {
-  const fit = w === h ? "fit=cover&a=attention" : "fit=contain&cbg=111111";
-  return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=${w}&h=${h}&${fit}&output=jpg&q=80`;
+  if (!isCloudinary(url)) return url;
+  const fit = w === h ? "c_fill,g_auto" : "c_pad,b_rgb:111111";
+  return url.replace("/upload/", `/upload/${fit},w_${w},h_${h},f_jpg,q_auto/`);
 }
 
 function parseList(v) {
@@ -146,13 +152,13 @@ function ilikeValue(str = "") {
   return encodeURIComponent(String(str).replace(/\*/g, "").replace(/[\\%_]/g, "\\$&"));
 }
 
-// NEW: "badge + title" helper, skips the badge when there is none.
+// "badge + title" helper, skips the badge when there is none.
 const withBadge = (type, text) => {
   const b = PREVIEW_META[type]?.badge;
   return b ? `${b} ${text}` : text;
 };
 
-// NEW: joins non-empty parts with " · " for compact descriptions.
+// Joins non-empty parts with " · " for compact descriptions.
 const joinParts = (...parts) => parts.filter(Boolean).join(" · ");
 
 function renderHtml({ type, title, description, image, url, shareUrl, card = "summary_large_image", imageSize = null }) {
@@ -230,7 +236,7 @@ const debugJson = (obj) =>
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
   });
 
-// NEW: author's profile picture (best effort) — used when a post / story has
+// Author's profile picture (best effort) — used when a post / story has
 // no image of its own.
 async function fetchProfilePic(SUPABASE_URL, sbHeaders, username) {
   if (!username) return null;
@@ -264,7 +270,7 @@ export default async function handler(req) {
     "content-type": "text/html; charset=utf-8",
     "cache-control": "public, max-age=60, s-maxage=60",
   };
-  // NEW: stories expire, so their previews are cached for a short time only.
+  // Stories expire, so their previews are cached for a short time only.
   const storyHeaders = {
     "content-type": "text/html; charset=utf-8",
     "cache-control": "public, max-age=300, s-maxage=300",
@@ -497,8 +503,13 @@ export default async function handler(req) {
     }
 
     const picked = firstImage(candidates);
-    const imageSize = card === "summary" ? { w: 600, h: 600 } : { w: 1200, h: 630 };
-    const image = picked ? ogImage(picked, imageSize.w, imageSize.h) : FALLBACK_OG_IMAGE;
+    const image = picked
+      ? card === "summary" ? ogImage(picked, 600, 600) : ogImage(picked)
+      : FALLBACK_OG_IMAGE;
+    // UPDATED: only declare dimensions when Cloudinary actually produced them.
+    const imageSize = !isCloudinary(picked)
+      ? null
+      : card === "summary" ? { w: 600, h: 600 } : { w: 1200, h: 630 };
 
     if (debug) {
       return debugJson({
@@ -523,7 +534,7 @@ export default async function handler(req) {
     }
 
     return new Response(
-      renderHtml({ type, title, description, image, url, shareUrl, card, imageSize: picked ? imageSize : null }),
+      renderHtml({ type, title, description, image, url, shareUrl, card, imageSize }),
       { headers: !picked ? notFoundHeaders : type === "story" ? storyHeaders : headers }
     );
   } catch (err) {

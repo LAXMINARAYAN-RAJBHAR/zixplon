@@ -1,5 +1,5 @@
 // src/Pages/Share/ShareRedirect.jsx
-// Handles shared links like  https://zixplon.in/s/reel/9WzyGHr1vC
+// Handles shared links like  https://www.zixplon.in/s/reel/9WzyGHr1vC
 // (the link that /api/og sends people to). It looks the item up by its
 // short code and sends the visitor to the real page. Before this existed
 // the router had no "/s/..." route, so the page area rendered blank.

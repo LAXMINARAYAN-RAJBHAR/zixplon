@@ -1007,7 +1007,7 @@ const ReelItemBase = ({ reel, fb }) => {
     const isDbReel = String(reel.id).startsWith("db_");
     const shareId = reel.short_id || String(reel.id).replace("db_", "");
     const url = isDbReel
-      ? `https://zixplon.in/s/reel/${encodeURIComponent(shareId)}?comment=${comment.id}`
+      ? `https://www.zixplon.in/s/reel/${encodeURIComponent(shareId)}?comment=${comment.id}`
       : `https://zixplon.in/reels/${reel.id}?comment=${comment.id}`;
     navigator.clipboard.writeText(url).catch(() => { });
     setCommentMenuOpenId(null);
@@ -1030,7 +1030,7 @@ const ReelItemBase = ({ reel, fb }) => {
     const isDbReel = String(reel.id).startsWith("db_");
     const shareId = reel.short_id || String(reel.id).replace("db_", "");
     const url = isDbReel
-      ? `https://zixplon.in/s/reel/${encodeURIComponent(shareId)}`
+      ? `https://www.zixplon.in/s/reel/${encodeURIComponent(shareId)}`
       : `https://zixplon.in/reels/${reel.id}`;
     navigator.clipboard.writeText(url).catch(() => { });
     setShareToast(true);

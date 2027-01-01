@@ -1030,7 +1030,7 @@ const Video = ({ sideNavbar }) => {
   // created before the short_id migration ran), so this never breaks.
   const handleShare = async () => {
     const shareId = video?.short_id || id;
-    const url = `https://zixplon.in/s/video/${encodeURIComponent(shareId)}`;
+    const url = `https://www.zixplon.in/s/video/${encodeURIComponent(shareId)}`;
 
     if (navigator.share) {
       try {
@@ -1190,7 +1190,7 @@ const Video = ({ sideNavbar }) => {
   // Share button.
   const handleShareComment = (comment) => {
     const shareId = video?.short_id || id;
-    const url = `https://zixplon.in/s/video/${encodeURIComponent(shareId)}?comment=${comment.id}`;
+    const url = `https://www.zixplon.in/s/video/${encodeURIComponent(shareId)}?comment=${comment.id}`;
     navigator.clipboard.writeText(url).catch(() => { });
     setCommentMenuOpenId(null);
     setShareToast(true);

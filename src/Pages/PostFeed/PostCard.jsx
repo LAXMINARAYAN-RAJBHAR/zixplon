@@ -1368,7 +1368,7 @@ const PostCard = ({
   const handleCopyLink = () => {
     // Same short /s/<type>/<id> form that reel links use
     // (vercel.json rewrites it to /api/og).
-    const shareUrl = `https://zixplon.in/s/post/${post.id}`;
+    const shareUrl = `https://www.zixplon.in/s/post/${post.id}`;
     navigator.clipboard?.writeText(shareUrl).catch(() => { });
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -1378,7 +1378,7 @@ const PostCard = ({
   // Kebab menu "Share" action for an individual comment — copies a link
   // back to this post with the comment's id tagged on.
   const handleShareComment = (comment) => {
-    const shareUrl = `https://zixplon.in/s/post/${encodeURIComponent(post.id)}?comment=${comment.id}`;
+    const shareUrl = `https://www.zixplon.in/s/post/${encodeURIComponent(post.id)}?comment=${comment.id}`;
     navigator.clipboard?.writeText(shareUrl).catch(() => { });
     setCommentMenuOpenId(null);
     setCommentShareToast(true);

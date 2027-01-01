@@ -72,7 +72,7 @@ async function fetchWithTimeout(url, options, timeoutMs = FETCH_TIMEOUT_MS) {
   }
 }
 
-const SITE = "https://zixplon.in";
+const SITE = "https://www.zixplon.in";
 const ALLOWED_TYPES = ["post", "reel", "video", "story", "profile"];
 
 const PROFILE_PATH = "/user";
